@@ -276,7 +276,6 @@ export function TitlePage() {
               </span>
             ) : null}
           </div>
-          </div>
         </div>
       </div>
 
