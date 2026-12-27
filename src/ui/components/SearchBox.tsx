@@ -89,6 +89,10 @@ export function SearchBox() {
             .then(() => {
               console.log("[search] images settled, sending capture-ready");
               captureReady("search");
+              // Hand the screen back clean: the capture tour keeps walking.
+              setQuery("");
+              setOpen(false);
+              inputRef.current?.blur();
             })
             .catch((error: unknown) => {
               console.error("[search] waitForImages failed:", error);

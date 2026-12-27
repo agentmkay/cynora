@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { Home, Library, Search, Settings, UserRound } from "lucide-react";
 import { BRAND } from "../theme/theme";
+import { ProfileMenu } from "./ProfileMenu";
 
 const navItems = [
   { to: "/", icon: Home, label: "Home", end: true },
@@ -38,7 +39,7 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="side-spacer" />
-      <div className="side-foot">wave 1</div>
+      <ProfileMenu />
     </aside>
   );
 }
