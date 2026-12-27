@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getMovie, getShow } from "../../api/endpoints";
 import type { MovieDetails, ShowDetails } from "../../api/types";
+import { getResumePoint, isResumable, latestShowResumePoint, type ResumePoint } from "../../store/progress";
+import { formatClock } from "../player/format";
 
 type Details = MovieDetails | ShowDetails;
 
@@ -22,6 +24,7 @@ export function TitlePage() {
   const id = Number(params.id);
   const [details, setDetails] = useState<Details | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resume, setResume] = useState<ResumePoint | null>(null);
 
   useEffect(() => {
     if ((type !== "movie" && type !== "show") || !Number.isFinite(id) || id <= 0) {
@@ -44,6 +47,17 @@ export function TitlePage() {
       });
     return () => controller.abort();
   }, [type, id]);
+
+  // App-side resume point (engine watched endpoints 409 without a tracker).
+  useEffect(() => {
+    if (type === "movie" && Number.isFinite(id)) {
+      setResume(getResumePoint({ type: "movie", tmdbId: id }));
+    } else if (type === "show" && Number.isFinite(id)) {
+      setResume(latestShowResumePoint(id));
+    } else {
+      setResume(null);
+    }
+  }, [type, id, details]);
 
   if (error) {
     return (
@@ -82,6 +96,13 @@ export function TitlePage() {
     details.rating ? details.rating.toFixed(1) : null,
   ].filter(Boolean) as string[];
 
+  const resumable = resume !== null && isResumable(resume);
+  const playerBase = `/player/${type}/${id}`;
+  const resumeHref =
+    resumable && resume.type === "show"
+      ? `${playerBase}?s=${resume.season}&e=${resume.episode}`
+      : playerBase;
+
   return (
     <article className="title">
       <div className="title-hero">
@@ -100,13 +121,24 @@ export function TitlePage() {
           {details.tagline ? <div className="title-tagline">{details.tagline}</div> : null}
           <p className="title-overview">{details.overview}</p>
           <div className="title-actions">
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => navigate(`/player/${type}/${id}`)}
-            >
-              Play
-            </button>
+            {resumable ? (
+              <>
+                <button type="button" className="btn-primary" onClick={() => navigate(resumeHref)}>
+                  Resume · {formatClock(resume.positionSec)}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => navigate(`${playerBase}?start=1`)}
+                >
+                  Start over
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn-primary" onClick={() => navigate(playerBase)}>
+                Play
+              </button>
+            )}
           </div>
           <p className="title-note">Detail pages ship in wave two. This is the seam preview.</p>
         </div>
