@@ -6,8 +6,10 @@ import { EngineGate } from "./components/EngineGate";
 import { Sidebar } from "./components/Sidebar";
 import { StubPage } from "./components/StubPage";
 import { TopBar } from "./components/TopBar";
+import { TitleCaptureFlow } from "./dev/titleFlow";
 import { HomePage } from "./pages/HomePage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { PersonPage } from "./pages/PersonPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TitlePage } from "./pages/TitlePage";
 import { PlayerPage } from "./player/PlayerPage";
@@ -42,6 +44,7 @@ export function App() {
                       <Routes>
                         <Route path="/" element={<HomePage />} />
                         <Route path="/library" element={<LibraryPage />} />
+                        <Route path="/person/:id" element={<PersonPage />} />
                         <Route path="/settings" element={<SettingsPage engine={engine} />} />
                         <Route
                           path="/profile"
@@ -57,6 +60,7 @@ export function App() {
                         <Route path="/title/:type/:id" element={<TitlePage />} />
                         <Route path="*" element={<Navigate to="/" replace />} />
                       </Routes>
+                      <TitleCaptureFlow />
                     </main>
                   </div>
                 </div>
