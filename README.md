@@ -26,6 +26,35 @@ Without `CYNORA_ENGINE_URL`, the app spawns its own engine from
 
 Production would use Elementum's default port 65220; wave 1 pins **62220** as
 the test port everywhere (`src/engine/EngineManager.ts`, `src/api/client.ts`).
+Installed apps (`npm run dist`) use 65220 so a dev engine and the real app can
+run side by side.
+
+## Packaging (installed app)
+
+```bash
+npm run build     # typecheck + main/preload + renderer (must be clean)
+npm run dist      # macOS: release/Cynora.dmg + release/mac-arm64/Cynora.app
+npm run dist:win  # Windows: release/Cynora Setup <version>.exe (NSIS)
+```
+
+- The renderer loads from `file://` (production build, `base: "./"`); no dev
+  server is ever needed.
+- The engine binary is bundled inside the app as an extraResource
+  (`Contents/Resources/engine/elementum`) and spawns itself on launch
+  (`EngineManager` spawn mode; `process.resourcesPath` resolution with a dev
+  fallback). No terminal ever appears.
+- Engine data lives in the user data dir (`~/Library/Application
+  Support/Cynora/engine`), never inside the app bundle.
+- First run: `src/main/engineSetup.ts` lets the bundled binary mint its own
+  `settings.json` in a staging dir, then pins `providers_source = 1`
+  ("Search torrents with": Built-in search, since Cynora never has Kodi
+  attached) and `greeting_enabled = false`. If the dance fails, the engine
+  falls back to its own defaults.
+- Engine dialogs outside the player are answered by the app shell
+  (`src/ui/components/ShellUiEvents.tsx`) with the player's auto-answer
+  policy; the first answer wins, so a live player always beats it.
+- Windows from source: see `BUILD-WINDOWS.md` (written for mkay, zero dev
+  experience).
 
 ## Scripts
 
@@ -36,7 +65,10 @@ the test port everywhere (`src/engine/EngineManager.ts`, `src/api/client.ts`).
 | `npm run typecheck` | Strict TypeScript across main + renderer |
 | `npm run build` | Typecheck, bundle main/preload with esbuild, build renderer |
 | `npm start` | Run the packaged-file build (`npm run build` first) |
-| `npm run engine:get` | Download the Elementum binary into `engine/bin/` |
+| `npm run dist` | Package the macOS app + DMG into `release/` (electron-builder) |
+| `npm run dist:win` | Package the Windows installer into `release/` (run on Windows) |
+| `npm run engine:get` | Download the Elementum binary into `engine/bin/` (macOS) |
+| `npm run engine:get:win` | Download the Elementum binary into `engine\bin\` (Windows) |
 | `npm run engine:dev` | Run the engine standalone on the test port |
 
 ## Environment variables

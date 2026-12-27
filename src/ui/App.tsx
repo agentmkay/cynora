@@ -4,6 +4,7 @@ import { captureMode, dispatchCaptureSearch } from "./capture";
 import { CaptureTour } from "./captureTour";
 import { EngineGate } from "./components/EngineGate";
 import { ProfileGate } from "./components/ProfileGate";
+import { ShellUiEvents } from "./components/ShellUiEvents";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { TitleCaptureFlow } from "./dev/titleFlow";
@@ -32,6 +33,7 @@ export function App() {
     <HashRouter>
       <ProfilesProvider>
         <CaptureTour />
+        <ShellUiEvents />
         <ProfileGate>
           <EngineGate>
             {(engine) => (

@@ -9,11 +9,14 @@
   "scripts": {
     "dev": "concurrently -k -n renderer,electron \"npm:dev:renderer\" \"npm:dev:electron\"",
     "dev:renderer": "vite",
-    "dev:electron": "wait-on -t 30000 tcp:127.0.0.1:5173 && node scripts/build-main.mjs && VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .",
+    "dev:electron": "wait-on -t 30000 tcp:127.0.0.1:5173 && node scripts/build-main.mjs && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .",
     "typecheck": "tsc -b --pretty",
     "build": "npm run typecheck && node scripts/build-main.mjs && vite build",
     "start": "electron .",
+    "dist": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
     "engine:get": "bash scripts/get-engine.sh",
+    "engine:get:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/get-engine.ps1",
     "engine:dev": "bash scripts/dev-engine.sh"
   },
   "dependencies": {
@@ -28,11 +31,74 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "openapi-typescript": "^7.13.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "wait-on": "^9.5.1"
+  },
+  "author": "Cynora",
+  "build": {
+    "appId": "app.cynora.desktop",
+    "productName": "Cynora",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist-electron/**/*",
+      "dist/renderer/**/*",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "engine/bin",
+        "to": "engine",
+        "filter": [
+          "elementum*"
+        ]
+      }
+    ],
+    "asar": true,
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.entertainment",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "Cynora"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "createDesktopShortcut": "always"
+    }
   }
 }

@@ -348,6 +348,17 @@
 
 /* ---- engine dialog ------------------------------------------------------------------ */
 
+/* Shell-level engine dialogs (ShellUiEvents): same box as the player's, but
+ * the scrim floats over any screen, so it pins to the viewport. */
+.engine-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
 .player-dialog-scrim {
   position: absolute;
   inset: 0;

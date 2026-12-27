@@ -71,7 +71,7 @@ export function EngineGate({ children }: { children: (status: EngineStatus) => R
   }, []);
 
   if (!status || status.state === "starting") {
-    return <Splash origin={status?.origin ?? null} />;
+    return <Splash origin={status?.origin ?? null} firstRun={status?.firstRun === true} />;
   }
   if (status.state !== "ready") {
     return <OfflinePanel status={status} />;
@@ -79,39 +79,58 @@ export function EngineGate({ children }: { children: (status: EngineStatus) => R
   return <>{children(status)}</>;
 }
 
-function Splash({ origin }: { origin: string | null }) {
+function Splash({ origin, firstRun }: { origin: string | null; firstRun: boolean }) {
   return (
     <div className="gate">
       <img className="gate-icon" src={iconUrl} alt="" aria-hidden />
       <div className="gate-title">{BRAND.name}</div>
-      <div className="gate-sub">Connecting to the local engine</div>
-      {origin && <div className="gate-origin">{origin}</div>}
+      <div className="gate-sub">{firstRun ? "Setting up Cynora…" : "Connecting to the local engine"}</div>
+      {firstRun ? (
+        <div className="gate-origin">First launch: preparing the local engine, this can take a minute</div>
+      ) : (
+        origin && <div className="gate-origin">{origin}</div>
+      )}
     </div>
   );
 }
 
 function OfflinePanel({ status }: { status: EngineStatus }) {
   const origin = status.origin ?? engineOrigin();
+  const spawnMode = status.mode === "spawn";
   return (
     <div className="gate">
       <img className="gate-icon" src={iconUrl} alt="" aria-hidden />
       <div className="gate-title">Engine offline</div>
       <div className="gate-sub">
-        {BRAND.name} runs on a local Elementum engine. Start it, then retry.
+        {spawnMode
+          ? `${BRAND.name} could not start its local engine.`
+          : `${BRAND.name} runs on a local Elementum engine. Start it, then retry.`}
         {status.error ? ` ${status.error}` : ""}
       </div>
-      <div className="gate-steps">
-        <div>
-          1. Start the engine: <code>npm run engine:dev</code>
+      {spawnMode ? (
+        <div className="gate-steps">
+          <div>1. Quit {BRAND.name} completely (Cmd+Q).</div>
+          <div>2. Open it again; the engine restarts by itself.</div>
+          <div>
+            3. Still failing? Remove the engine data folder and reopen (macOS:{" "}
+            <code>~/Library/Application Support/{BRAND.name}/engine</code>, Windows:{" "}
+            <code>%APPDATA%\{BRAND.name}\engine</code>).
+          </div>
         </div>
-        <div>
-          2. Or point at one that is already running:{" "}
-          <code>CYNORA_ENGINE_URL=http://127.0.0.1:62220 npm run dev</code>
+      ) : (
+        <div className="gate-steps">
+          <div>
+            1. Start the engine: <code>npm run engine:dev</code>
+          </div>
+          <div>
+            2. Or point at one that is already running:{" "}
+            <code>CYNORA_ENGINE_URL=http://127.0.0.1:62220 npm run dev</code>
+          </div>
+          <div>
+            Waiting on <code>{origin}</code>
+          </div>
         </div>
-        <div>
-          Waiting on <code>{origin}</code>
-        </div>
-      </div>
+      )}
       <div className="gate-actions">
         <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
           Retry

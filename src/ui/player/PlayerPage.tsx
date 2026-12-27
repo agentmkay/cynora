@@ -20,6 +20,7 @@ import {
   type ResumePoint,
 } from "../../store/progress";
 import { useProfiles } from "../../store/profiles";
+import { EngineDialogBox } from "../components/EngineDialogBox";
 import { formatClock, formatRate, streamLabel } from "./format";
 import { Controls, type Osd, type OsdIcon } from "./Controls";
 import { usePlayback } from "./usePlayback";
@@ -630,88 +631,8 @@ export function PlayerPage() {
       />
 
       {dialog ? (
-        <div className="player-dialog-scrim">
-          <div className="player-dialog" role="dialog" aria-label={dialog.event.title}>
-            <div className="player-dialog-title">{dialog.event.title}</div>
-            <div className="player-dialog-body">{dialog.event.message}</div>
-            {dialog.event.kind === "select" && dialog.event.options ? (
-              <div className="player-dialog-actions">
-                {dialog.event.options.map((option, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => answer(dialog.event, { selected: [index] })}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {dialog.event.kind === "input" ? (
-              <DialogInput
-                hidden={Boolean(dialog.event.hidden)}
-                initial={typeof dialog.event.default === "string" ? dialog.event.default : ""}
-                onSubmit={(text) => answer(dialog.event, { text })}
-              />
-            ) : null}
-            {dialog.event.kind === "confirm" ? (
-              <div className="player-dialog-actions">
-                <button type="button" className="btn-primary" onClick={() => answer(dialog.event, { yes: true })}>
-                  Yes
-                </button>
-                <button type="button" className="btn-ghost" onClick={() => answer(dialog.event, { yes: false })}>
-                  No
-                </button>
-              </div>
-            ) : null}
-            {dialog.event.kind === "notify" || dialog.event.kind === "text" ? (
-              <div className="player-dialog-actions">
-                <button type="button" className="btn-primary" onClick={() => answer(dialog.event, {})}>
-                  OK
-                </button>
-              </div>
-            ) : null}
-            {dialog.event.kind === "progress" && dialog.event.progress ? (
-              <div className="player-dialog-actions">
-                <div className="player-dialog-progress">
-                  <div
-                    className="player-dialog-progress-fill"
-                    style={{ width: `${dialog.event.progress.percent}%` }}
-                  />
-                </div>
-                <button type="button" className="btn-ghost" onClick={() => answer(dialog.event, { cancel: true })}>
-                  Cancel
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </div>
+        <EngineDialogBox event={dialog.event} onAnswer={(body) => answer(dialog.event, body)} />
       ) : null}
     </div>
-  );
-}
-
-function DialogInput(props: { hidden: boolean; initial: string; onSubmit: (text: string) => void }) {
-  const [value, setValue] = useState(props.initial);
-  return (
-    <form
-      className="player-dialog-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        props.onSubmit(value);
-      }}
-    >
-      <input
-        className="player-dialog-input"
-        type={props.hidden ? "password" : "text"}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        autoFocus
-      />
-      <button type="submit" className="btn-primary">
-        OK
-      </button>
-    </form>
   );
 }
