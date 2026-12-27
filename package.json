@@ -1,0 +1,38 @@
+{
+  "name": "cynora-app",
+  "productName": "Cynora",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cynora - desktop streaming app shell (wave 1)",
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k -n renderer,electron \"npm:dev:renderer\" \"npm:dev:electron\"",
+    "dev:renderer": "vite",
+    "dev:electron": "wait-on -t 30000 tcp:127.0.0.1:5173 && node scripts/build-main.mjs && VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .",
+    "typecheck": "tsc -b --pretty",
+    "build": "npm run typecheck && node scripts/build-main.mjs && vite build",
+    "start": "electron .",
+    "engine:get": "bash scripts/get-engine.sh",
+    "engine:dev": "bash scripts/dev-engine.sh"
+  },
+  "dependencies": {
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "wait-on": "^9.5.1"
+  }
+}

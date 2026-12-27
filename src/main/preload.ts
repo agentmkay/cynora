@@ -1,0 +1,26 @@
+// Preload bridge. The renderer never touches Node APIs; everything it needs
+// from the main process goes through this narrow surface.
+
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+
+const bridge = {
+  platform: process.platform,
+  getEngineStatus: () => ipcRenderer.invoke("cynora:engine-status"),
+  onEngineStatus: (callback: (status: unknown) => void) => {
+    const listener = (_event: IpcRendererEvent, status: unknown) => callback(status);
+    ipcRenderer.on("cynora:engine-status", listener);
+    return () => {
+      ipcRenderer.removeListener("cynora:engine-status", listener);
+    };
+  },
+  captureReady: (name: string) => ipcRenderer.send("cynora:capture-ready", name),
+  onCaptureNext: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on("cynora:capture-next", listener);
+    return () => {
+      ipcRenderer.removeListener("cynora:capture-next", listener);
+    };
+  },
+};
+
+contextBridge.exposeInMainWorld("cynora", bridge);
