@@ -13,6 +13,7 @@ import type {
   ShowDetails,
 } from "../../api/types";
 import { getResumePoint, isResumable, latestShowResumePoint, type ResumePoint } from "../../store/progress";
+import { useProfiles } from "../../store/profiles";
 import { formatClock } from "../player/format";
 import { EpisodeList } from "../components/EpisodeList";
 import { ScrollRow } from "../components/ScrollRow";
@@ -56,6 +57,7 @@ export function TitlePage() {
   const params = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { activeProfile } = useProfiles();
   const type = params.type;
   const id = Number(params.id);
 
@@ -119,14 +121,15 @@ export function TitlePage() {
 
   // App-side resume point (engine watched endpoints 409 without a tracker).
   useEffect(() => {
+    const profileId = activeProfile?.id;
     if (type === "movie" && Number.isFinite(id)) {
-      setResume(getResumePoint({ type: "movie", tmdbId: id }));
+      setResume(getResumePoint({ type: "movie", tmdbId: id }, profileId));
     } else if (type === "show" && Number.isFinite(id)) {
-      setResume(latestShowResumePoint(id));
+      setResume(latestShowResumePoint(id, profileId));
     } else {
       setResume(null);
     }
-  }, [type, id, details]);
+  }, [type, id, details, activeProfile?.id]);
 
   if (error) {
     return (

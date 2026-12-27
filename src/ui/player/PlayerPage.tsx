@@ -19,6 +19,7 @@ import {
   saveResumePoint,
   type ResumePoint,
 } from "../../store/progress";
+import { useProfiles } from "../../store/profiles";
 import { formatClock, formatRate, streamLabel } from "./format";
 import { Controls, type Osd, type OsdIcon } from "./Controls";
 import { usePlayback } from "./usePlayback";
@@ -57,6 +58,7 @@ export function PlayerPage() {
   const params = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { activeProfile } = useProfiles();
 
   const routeType = params.type === "show" ? "show" : params.type === "movie" ? "movie" : null;
   const routeId = Number(params.id);
@@ -67,8 +69,8 @@ export function PlayerPage() {
   const episodeParam = Number(searchParams.get("e"));
 
   const showResume = useMemo(
-    () => (routeType === "show" && valid ? latestShowResumePoint(routeId) : null),
-    [routeType, routeId, valid],
+    () => (routeType === "show" && valid ? latestShowResumePoint(routeId, activeProfile?.id) : null),
+    [routeType, routeId, valid, activeProfile?.id],
   );
 
   const target = useMemo(() => {
@@ -80,14 +82,17 @@ export function PlayerPage() {
 
   const resumePoint: ResumePoint | null = useMemo(() => {
     if (!valid || startOver) return null;
-    if (routeType === "movie") return getResumePoint({ type: "movie", tmdbId: routeId });
-    return getResumePoint({
-      type: "show",
-      tmdbId: routeId,
-      season: target.season,
-      episode: target.episode,
-    });
-  }, [valid, startOver, routeType, routeId, target.season, target.episode]);
+    if (routeType === "movie") return getResumePoint({ type: "movie", tmdbId: routeId }, activeProfile?.id);
+    return getResumePoint(
+      {
+        type: "show",
+        tmdbId: routeId,
+        season: target.season,
+        episode: target.episode,
+      },
+      activeProfile?.id,
+    );
+  }, [valid, startOver, routeType, routeId, target.season, target.episode, activeProfile?.id]);
 
   const clientIdRef = useRef<string | null>(null);
   if (clientIdRef.current === null) {
@@ -114,6 +119,8 @@ export function PlayerPage() {
   targetRef.current = target;
   const resumeRef = useRef(resumePoint);
   resumeRef.current = resumePoint;
+  const profileIdRef = useRef(activeProfile?.id);
+  profileIdRef.current = activeProfile?.id;
   const playingRef = useRef(false);
   const engineResumeRef = useRef(0);
   const resumeAppliedRef = useRef(false);
@@ -220,6 +227,7 @@ export function PlayerPage() {
       title: currentMeta.title,
       subtitle: currentMeta.subtitle ?? "",
       poster: currentMeta.poster,
+      profileId: profileIdRef.current ?? undefined,
     });
   }, []);
 
@@ -545,14 +553,17 @@ export function PlayerPage() {
           setPlaying(false);
           setControlsVisible(true);
           if (targetRef.current.kind === "show") {
-            clearResumePoint({
-              type: "show",
-              tmdbId: targetRef.current.tmdbId,
-              season: targetRef.current.season,
-              episode: targetRef.current.episode,
-            });
+            clearResumePoint(
+              {
+                type: "show",
+                tmdbId: targetRef.current.tmdbId,
+                season: targetRef.current.season,
+                episode: targetRef.current.episode,
+              },
+              profileIdRef.current ?? undefined,
+            );
           } else {
-            clearResumePoint({ type: "movie", tmdbId: targetRef.current.tmdbId });
+            clearResumePoint({ type: "movie", tmdbId: targetRef.current.tmdbId }, profileIdRef.current ?? undefined);
           }
         }}
       />

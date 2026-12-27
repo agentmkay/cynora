@@ -11,10 +11,13 @@ import { parseSnapshot, type ProfilesSnapshot } from "../store/profilesTypes";
 const FILE_NAME = "profiles.json";
 
 /** Dev runs (electron .) keep their profiles out of the packaged app's data
- * dir, so verification seeds never leak into the real Cynora profile file. */
+ * dir, so verification seeds never leak into the real Cynora profile file.
+ * CYNORA_USER_DATA overrides the dev dir name so parallel dev instances can
+ * run side by side (each Electron user data dir must be exclusive). */
 export function initProfilesStorage(): void {
   if (!app.isPackaged) {
-    app.setPath("userData", path.join(app.getPath("appData"), "Cynora-Dev"));
+    const dirName = process.env.CYNORA_USER_DATA || "Cynora-Dev";
+    app.setPath("userData", path.join(app.getPath("appData"), dirName));
   }
 }
 

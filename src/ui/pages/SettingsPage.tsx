@@ -6,6 +6,7 @@ import type { EngineStatus } from "../../engine/EngineManager";
 import { Avatar } from "../components/avatars";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useProfiles } from "../../store/profiles";
+import { getRegisteredProgressStore } from "../../store/progressContract";
 import { BRAND } from "../theme/theme";
 import { captureMode, captureReadyOnce } from "../capture";
 
@@ -43,9 +44,24 @@ export function SettingsPage({ engine }: { engine: EngineStatus }) {
 function CynoraPanel() {
   const { activeProfile, profiles, resumeClear } = useProfiles();
   const [confirming, setConfirming] = useState(false);
+  const [storeTick, setStoreTick] = useState(0);
+  const progressStore = activeProfile ? getRegisteredProgressStore() : null;
+  const profileId = activeProfile?.id;
+
+  // The registered progress store is the source of truth for watch history;
+  // subscribe so the count updates while the panel is open.
+  useEffect(() => {
+    if (!progressStore) return;
+    return progressStore.subscribe(() => setStoreTick((tick) => tick + 1));
+  }, [progressStore, profileId]);
+  void storeTick;
+
   if (!activeProfile) return null;
 
-  const resumeCount = activeProfile.resumePoints.length;
+  const contractPoints = progressStore?.getResumePoints(activeProfile.id) ?? null;
+  const resumeCount = contractPoints
+    ? contractPoints.length
+    : activeProfile.resumePoints.length;
 
   return (
     <section className="panel">
@@ -92,6 +108,11 @@ function CynoraPanel() {
           confirmLabel="Clear history"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
+            if (progressStore && contractPoints) {
+              for (const point of contractPoints) {
+                progressStore.dismissResumePoint(activeProfile.id, point.id);
+              }
+            }
             resumeClear();
             setConfirming(false);
           }}
