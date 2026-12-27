@@ -39,7 +39,9 @@ const VOLUME_STEP = 0.05;
 
 function readVolume(): number {
   try {
-    const value = Number(localStorage.getItem(VOLUME_KEY));
+    const raw = localStorage.getItem(VOLUME_KEY);
+    if (raw === null) return 1;
+    const value = Number(raw);
     return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
   } catch {
     return 1;
