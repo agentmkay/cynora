@@ -14,6 +14,10 @@ const bridge = {
     };
   },
   captureReady: (name: string) => ipcRenderer.send("cynora:capture-ready", name),
+  profiles: {
+    load: () => ipcRenderer.invoke("cynora:profiles-load"),
+    save: (snapshot: unknown) => ipcRenderer.invoke("cynora:profiles-save", snapshot),
+  },
   onCaptureNext: (callback: () => void) => {
     const listener = () => callback();
     ipcRenderer.on("cynora:capture-next", listener);

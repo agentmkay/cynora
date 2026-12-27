@@ -5,7 +5,15 @@ import { app, BrowserWindow, ipcMain } from "electron";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { EngineManager } from "../engine/EngineManager";
+import { initProfilesStorage, registerProfilesIpc } from "./profilesPersistence";
 import { BRAND } from "../ui/theme/theme";
+
+// Dev runs keep profiles in a separate userData dir (Cynora-Dev).
+initProfilesStorage();
+
+// Capture tours walk screens on renderer timers; keep the renderer unthrottled
+// even while the window is not frontmost.
+app.commandLine.appendSwitch("disable-renderer-backgrounding");
 
 const appRoot = app.getAppPath();
 
@@ -24,8 +32,7 @@ const captureDir = process.env.CYNORA_CAPTURE_DIR;
 const captureTarget = Number(process.env.CYNORA_CAPTURE_COUNT ?? "2");
 
 function createWindow(): void {
-  win = new BrowserWindow({
-    width: 1400,
+  win = new BrowserWindow({    width: 1400,
     height: 880,
     minWidth: 1024,
     minHeight: 640,
@@ -43,7 +50,15 @@ function createWindow(): void {
     },
   });
 
-  win.once("ready-to-show", () => win?.show());
+  win.once("ready-to-show", () => {
+    win?.show();
+    if (captureDir) {
+      // Screenshot runs walk screens on renderer timers; never throttle them
+      // even if the window is not frontmost.
+      win?.webContents.setBackgroundThrottling(false);
+      win?.focus();
+    }
+  });
   // Keep the brand window title even when the page sets its own.
   win.on("page-title-updated", (event) => event.preventDefault());
   win.on("closed", () => {
@@ -59,15 +74,31 @@ function createWindow(): void {
   const base =
     process.env.VITE_DEV_SERVER_URL ??
     `file://${path.join(__dirname, "..", "dist", "renderer", "index.html")}`;
-  const url = captureDir ? `${base}${base.includes("?") ? "&" : "?"}capture=1` : base;
+  // Capture runs get the tour flag, an optional clean-slate flag, and (in
+  // connect mode) the engine origin so pre-gate seeding fetches the right
+  // engine without waiting for the gate.
+  const captureParams = ["capture=1"];
+  if (process.env.CYNORA_CAPTURE_RESET) captureParams.push("reset=1");
+  if (process.env.CYNORA_ENGINE_URL) captureParams.push(`engine=${process.env.CYNORA_ENGINE_URL}`);
+  const url = captureDir
+    ? `${base}${base.includes("?") ? "&" : "?"}${captureParams.join("&")}`
+    : base;
   void win.loadURL(url);
 }
 
 function registerIpc(): void {
   ipcMain.handle("cynora:engine-status", () => engine.getStatus());
+  registerProfilesIpc();
 
   ipcMain.on("cynora:capture-ready", async (_event, name: string) => {
     if (!captureDir || !win) return;
+    // "__" shots are sequencing markers only; they never write a file.
+    if (name.startsWith("__")) {
+      capturesDone += 1;
+      console.log(`[capture] marker ${name} (${capturesDone}/${captureTarget})`);
+      if (capturesDone >= captureTarget) app.quit();
+      return;
+    }
     console.log(`[capture] ready: ${name} (${capturesDone}/${captureTarget})`);
     try {
       const image = await win.webContents.capturePage();
@@ -80,13 +111,15 @@ function registerIpc(): void {
     }
     if (name === "home") {
       win.webContents.send("cynora:capture-next");
-      // Watchdog: never leave a stalled capture run open.
+      // Watchdog: never leave a stalled capture run open. Stretchable for
+      // longer capture tours (CYNORA_CAPTURE_WATCHDOG_MS).
+      const watchdogMs = Number(process.env.CYNORA_CAPTURE_WATCHDOG_MS ?? "30000");
       setTimeout(() => {
         if (capturesDone < captureTarget) {
           console.error(`[capture] watchdog: stalled after home (${capturesDone}/${captureTarget})`);
           app.quit();
         }
-      }, 30_000).unref?.();
+      }, watchdogMs).unref?.();
       return;
     }
     if (capturesDone >= captureTarget) app.quit();
