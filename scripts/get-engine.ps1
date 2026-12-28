@@ -21,8 +21,15 @@ if (Test-Path $bin) {
   exit 0
 }
 
+# Optional authenticated API call (see get-engine.sh): CI runners share
+# egress IPs, where the anonymous API limit is easily exhausted.
+$apiHeaders = @{ "User-Agent" = "cynora-setup" }
+if ($env:GITHUB_TOKEN) {
+  $apiHeaders["Authorization"] = "Bearer $env:GITHUB_TOKEN"
+}
+
 Write-Host "Fetching the latest plugin.video.elementum release..."
-$release = Invoke-RestMethod -Uri "https://api.github.com/repos/elgatito/plugin.video.elementum/releases/latest" -Headers @{ "User-Agent" = "cynora-setup" }
+$release = Invoke-RestMethod -Uri "https://api.github.com/repos/elgatito/plugin.video.elementum/releases/latest" -Headers $apiHeaders
 
 $asset = $release.assets | Where-Object { $_.name -like "*$Platform.zip" } | Select-Object -First 1
 if (-not $asset) {
@@ -36,7 +43,12 @@ $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("cynora-engine-" + [guid]::N
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
   Invoke-WebRequest -Uri $asset.browser_download_url -OutFile (Join-Path $tmp "pkg.zip") -UserAgent "cynora-setup"
-  Expand-Archive -Path (Join-Path $tmp "pkg.zip") -DestinationPath (Join-Path $tmp "pkg") -Force
+  # .NET's own extractor instead of Expand-Archive: the -Force path trips over
+  # this zip on CI runners ("ExtractToDirectory ... argument count: 3"), and
+  # the fresh temp dir needs no overwrite support anyway.
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  New-Item -ItemType Directory -Path (Join-Path $tmp "pkg") -Force | Out-Null
+  [System.IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $tmp "pkg.zip"), (Join-Path $tmp "pkg"))
 
   $binary = Get-ChildItem -Path (Join-Path $tmp "pkg") -Recurse -Filter "elementum.exe" |
     Where-Object { $_.FullName -like "*$Platform*" } |

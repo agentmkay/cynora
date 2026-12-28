@@ -18,8 +18,15 @@ if [ -x "$BIN" ]; then
   exit 0
 fi
 
+# Optional authenticated API call: CI runners share egress IPs, where the
+# 60 req/hour anonymous limit is easily exhausted. Set GITHUB_TOKEN to use it.
+AUTH_HEADER=()
+if [ -n "${GITHUB_TOKEN:-}" ]; then
+  AUTH_HEADER=(-H "Authorization: Bearer $GITHUB_TOKEN")
+fi
+
 echo "Fetching the latest plugin.video.elementum release..."
-JSON=$(curl -fsSL -H "User-Agent: cynora-setup" \
+JSON=$(curl -fsSL -H "User-Agent: cynora-setup" ${AUTH_HEADER[@]+"${AUTH_HEADER[@]}"} \
   https://api.github.com/repos/elgatito/plugin.video.elementum/releases/latest)
 
 URL=$(printf '%s' "$JSON" | node -e '
