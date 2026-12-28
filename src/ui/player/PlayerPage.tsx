@@ -16,7 +16,10 @@ import {
   clearResumePoint,
   getResumePoint,
   latestShowResumePoint,
+  markWatched,
   saveResumePoint,
+  RESUME_COMPLETE_FRACTION,
+  type ProgressRef,
   type ResumePoint,
 } from "../../store/progress";
 import { useProfiles } from "../../store/profiles";
@@ -24,10 +27,17 @@ import { EngineDialogBox } from "../components/EngineDialogBox";
 import { Splash } from "../components/Splash";
 import { formatClock, formatRate, streamLabel } from "./format";
 import { Controls, type Osd, type OsdIcon } from "./Controls";
-import { usePlayback } from "./usePlayback";
+import { usePlayback, type PlayerTarget } from "./usePlayback";
 import { useSlow } from "../useSlow";
 import { useUiEvents } from "./useUiEvents";
 import "./player.css";
+
+/** The progress/watched-store ref for a playback target (episode-aware for shows). */
+function playbackRef(target: PlayerTarget): ProgressRef {
+  return target.kind === "show"
+    ? { type: "show", tmdbId: target.tmdbId, season: target.season, episode: target.episode }
+    : { type: "movie", tmdbId: target.tmdbId };
+}
 
 interface PlayerMeta {
   title: string;
@@ -70,8 +80,10 @@ export function PlayerPage() {
   const valid = routeType !== null && Number.isFinite(routeId) && routeId > 0;
 
   const startOver = searchParams.get("start") === "1";
-  const seasonParam = Number(searchParams.get("s"));
-  const episodeParam = Number(searchParams.get("e"));
+  // Episode rows link ?season=&episode=; the resume link uses ?s=&e=. Accept
+  // both spellings, and let season 0 (specials) through.
+  const seasonParam = Number(searchParams.get("s") ?? searchParams.get("season"));
+  const episodeParam = Number(searchParams.get("e") ?? searchParams.get("episode"));
 
   const showResume = useMemo(
     () => (routeType === "show" && valid ? latestShowResumePoint(routeId, activeProfile?.id) : null),
@@ -80,7 +92,8 @@ export function PlayerPage() {
 
   const target = useMemo(() => {
     if (routeType === "movie") return { kind: "movie" as const, tmdbId: routeId };
-    const season = Number.isFinite(seasonParam) && seasonParam > 0 ? seasonParam : showResume?.season ?? 1;
+    const season =
+      Number.isFinite(seasonParam) && seasonParam >= 0 ? seasonParam : showResume?.season ?? 1;
     const episode = Number.isFinite(episodeParam) && episodeParam > 0 ? episodeParam : showResume?.episode ?? 1;
     return { kind: "show" as const, tmdbId: routeId, season, episode };
   }, [routeType, routeId, seasonParam, episodeParam, showResume]);
@@ -220,12 +233,9 @@ export function PlayerPage() {
     if (!video || !currentMeta) return;
     if (!Number.isFinite(video.duration) || video.duration <= 0) return;
     if (!Number.isFinite(video.currentTime) || video.currentTime <= 0) return;
+    const ref = playbackRef(currentTarget);
     saveResumePoint({
-      type: currentTarget.kind,
-      tmdbId: currentTarget.tmdbId,
-      ...(currentTarget.kind === "show"
-        ? { season: currentTarget.season, episode: currentTarget.episode }
-        : {}),
+      ...ref,
       positionSec: video.currentTime,
       durationSec: video.duration,
       streamLabel: streamRef.current ? streamLabel(streamRef.current) : "",
@@ -234,6 +244,10 @@ export function PlayerPage() {
       poster: currentMeta.poster,
       profileId: profileIdRef.current ?? undefined,
     });
+    // Watched is derived, not guessed: the session has to actually reach ~95%.
+    if (video.currentTime >= video.duration * RESUME_COMPLETE_FRACTION) {
+      markWatched(ref, profileIdRef.current ?? undefined);
+    }
   }, []);
 
   // Mirror into the app-side store while playing.
@@ -559,19 +573,11 @@ export function PlayerPage() {
           playingRef.current = false;
           setPlaying(false);
           setControlsVisible(true);
-          if (targetRef.current.kind === "show") {
-            clearResumePoint(
-              {
-                type: "show",
-                tmdbId: targetRef.current.tmdbId,
-                season: targetRef.current.season,
-                episode: targetRef.current.episode,
-              },
-              profileIdRef.current ?? undefined,
-            );
-          } else {
-            clearResumePoint({ type: "movie", tmdbId: targetRef.current.tmdbId }, profileIdRef.current ?? undefined);
-          }
+          // A session that ran to the end is watched; the resume point is not
+          // needed any more (keep both stores consistent for this profile).
+          const ref = playbackRef(targetRef.current);
+          markWatched(ref, profileIdRef.current ?? undefined);
+          clearResumePoint(ref, profileIdRef.current ?? undefined);
         }}
       />
 

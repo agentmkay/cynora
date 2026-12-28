@@ -185,6 +185,115 @@ export function latestShowResumePoint(showTmdbId: number, profileId?: string): R
   return points[0] ?? null;
 }
 
+// --- watched marks -----------------------------------------------------------
+//
+// Completed playback, kept per profile. The engine's watched endpoints 409
+// without a linked tracker, so Cynora derives watched state itself: the player
+// calls markWatched when a session reaches the end (or passes ~95%), and
+// badges read isWatched. A stored resume point past RESUME_COMPLETE_FRACTION
+// also reads as watched, so data saved before marks existed keeps meaning the
+// same thing. Keys are `${progressKey}#${profileId}` so profiles never see
+// each other's marks.
+
+const WATCHED_STORAGE_KEY = "cynora.watched.v1";
+
+interface WatchedMark extends ProgressRef {
+  /** Epoch ms the mark was written. */
+  watchedAt: number;
+  /** Owning profile. Entries without one are legacy. */
+  profileId?: string;
+}
+
+interface WatchedStoreShape {
+  [key: string]: WatchedMark;
+}
+
+function readWatchedStore(): WatchedStoreShape {
+  if (typeof localStorage === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(WATCHED_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return {};
+    return parsed as WatchedStoreShape;
+  } catch {
+    return {};
+  }
+}
+
+function writeWatchedStore(store: WatchedStoreShape): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(WATCHED_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Private mode / quota: watched marks are best-effort, never fatal.
+  }
+}
+
+function watchedKey(ref: ProgressRef, profileId: string | undefined): string {
+  const base = progressKey(ref);
+  return profileId === undefined ? base : `${base}#${profileId}`;
+}
+
+function watchedMatchesProfile(mark: WatchedMark, profileId: string | undefined): boolean {
+  return profileId === undefined ? mark.profileId === undefined : mark.profileId === profileId;
+}
+
+/** True when this stored position has run past the completed fraction. */
+export function isCompletedResume(point: ResumePoint): boolean {
+  return point.durationSec > 0 && point.positionSec >= point.durationSec * RESUME_COMPLETE_FRACTION;
+}
+
+/** Mark a title (or one episode) watched for a profile. Player write path. */
+export function markWatched(ref: ProgressRef, profileId?: string): void {
+  const key = watchedKey(ref, profileId);
+  const store = readWatchedStore();
+  if (store[key]) return;
+  store[key] = {
+    type: ref.type,
+    tmdbId: ref.tmdbId,
+    ...(ref.type === "show" && ref.season !== undefined ? { season: ref.season } : {}),
+    ...(ref.type === "show" && ref.episode !== undefined ? { episode: ref.episode } : {}),
+    watchedAt: Date.now(),
+    ...(profileId !== undefined ? { profileId } : {}),
+  };
+  writeWatchedStore(store);
+  notify();
+}
+
+/**
+ * Watched state of one title/episode for a profile: an explicit mark from a
+ * finished session, or a stored resume point that ran past ~95%. Only what
+ * playback actually observed counts; unknown stays unknown (unwatched).
+ */
+export function isWatched(ref: ProgressRef, profileId?: string): boolean {
+  const mark = readWatchedStore()[watchedKey(ref, profileId)];
+  if (mark && watchedMatchesProfile(mark, profileId)) return true;
+  const point = getResumePoint(ref, profileId);
+  return point !== null && isCompletedResume(point);
+}
+
+/** How many watched marks one profile holds (Settings history count). */
+export function countWatchedMarks(profileId: string): number {
+  return Object.values(readWatchedStore()).filter((mark) => mark.profileId === profileId).length;
+}
+
+/** Drop every watched mark of one profile (watch-history clear, profile delete). */
+export function clearProfileWatched(profileId: string): void {
+  const store = readWatchedStore();
+  let changed = false;
+  for (const [key, mark] of Object.entries(store)) {
+    if (mark.profileId === profileId) {
+      delete store[key];
+      changed = true;
+    }
+  }
+  if (changed) {
+    writeWatchedStore(store);
+    notify();
+  }
+}
+
 // --- change notifications (Continue Watching re-renders through these) ------
 
 const listeners = new Set<() => void>();

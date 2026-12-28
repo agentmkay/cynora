@@ -19,6 +19,7 @@ import {
 } from "react";
 import type { MediaType } from "../api/types";
 import type { ResumePoint } from "./progressContract";
+import { clearProfileProgress, clearProfileWatched } from "./progress";
 import {
   DEFAULT_AVATAR,
   MAX_NAME_LENGTH,
@@ -197,6 +198,11 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
 
   const removeProfile = useCallback(
     (id: string) => {
+      // Side effects stay outside the state updater (StrictMode double-invokes
+      // updaters): drop the profile's playback data so nothing is orphaned.
+      if (!snapshot?.profiles.some((profile) => profile.id === id)) return;
+      clearProfileProgress(id);
+      clearProfileWatched(id);
       mutate((current) => {
         const remaining = current.profiles.filter((profile) => profile.id !== id);
         if (remaining.length === current.profiles.length) return current;
@@ -205,7 +211,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         return { ...current, activeProfileId, profiles: remaining };
       });
     },
-    [mutate],
+    [mutate, snapshot],
   );
 
   const setActiveProfile = useCallback(
