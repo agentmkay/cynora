@@ -2437,6 +2437,68 @@ code {
     linear-gradient(90deg, rgba(7, 8, 10, 0.74) 0%, rgba(7, 8, 10, 0.28) 46%, rgba(7, 8, 10, 0) 72%);
 }
 
+/* hero trailer: muted, looping YouTube embed as the animated backdrop.
+   Sits between backdrop and scrim (DOM order), fades in only once the embed
+   has loaded, and is oversized to the slide's width so the 16:9 video covers
+   the hero with a center crop instead of letterbox bars. */
+.hero-trailer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.hero-trailer.playing {
+  opacity: 1;
+}
+
+.hero-trailer iframe {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 100%;
+  border: 0;
+  /* Pure backdrop: the embed must never take clicks, focus or keys away
+     from the app (space, "/" etc. keep reaching Cynora's own handlers). */
+  pointer-events: none;
+}
+
+.hero-trailer-sound {
+  position: absolute;
+  right: 40px;
+  bottom: 78px;
+  z-index: 4;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: rgba(20, 22, 27, 0.6);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.hero-trailer-sound:hover {
+  background: rgba(20, 22, 27, 0.82);
+}
+
+.hero-trailer-sound:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hero-trailer-sound[aria-pressed="true"] {
+  color: var(--accent);
+}
+
 .hero-content {
   position: absolute;
   left: 0;
