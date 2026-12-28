@@ -8,7 +8,7 @@
 // is never read or written - the trailer always starts muted and sound is
 // opt-in per title via a URL swap done inside the user's own click.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import type { Video } from "../../api/types";
 
@@ -56,6 +56,36 @@ export function HeroTrailer({ videoKey, soundOn, onSoundChange }: HeroTrailerPro
   const [inserted, setInserted] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Mirror for timer callbacks: a slide that failed while its start timer was
+  // pending must not insert the embed afterwards.
+  const failedRef = useRef(false);
+
+  // Dead-video probe: YouTube's embed request answers HTTP 200 even for a
+  // dead id (the error shows inside the frame), so the load event cannot tell
+  // a dead trailer from a live one. The thumbnail CDN 404s for dead ids and a
+  // plain image probe needs no CORS, so it works identically in dev and
+  // packaged builds. A probe that never settles (offline) fails open: the
+  // embed attempt proceeds and the load timeout below still bails.
+  useEffect(() => {
+    failedRef.current = false;
+    let img: HTMLImageElement | null = new Image();
+    img.onload = () => {
+      img = null;
+    };
+    img.onerror = () => {
+      failedRef.current = true;
+      setFailed(true);
+      img = null;
+    };
+    img.src = `https://i.ytimg.com/vi/${encodeURIComponent(videoKey)}/mqdefault.jpg`;
+    return () => {
+      if (img) {
+        img.onload = null;
+        img.onerror = null;
+        img.src = "";
+      }
+    };
+  }, [videoKey]);
 
   // Attention-aware lifecycle: the embed is inserted a beat after the slide
   // activates - and only while the window is focused and visible - and is
@@ -72,7 +102,9 @@ export function HeroTrailer({ videoKey, soundOn, onSoundChange }: HeroTrailerPro
     };
     const schedule = (delay: number) => {
       clear();
-      timer = window.setTimeout(() => setInserted(true), delay);
+      timer = window.setTimeout(() => {
+        if (!failedRef.current) setInserted(true);
+      }, delay);
     };
     const stop = () => {
       clear();
@@ -99,12 +131,18 @@ export function HeroTrailer({ videoKey, soundOn, onSoundChange }: HeroTrailerPro
     };
   }, []);
 
-  // Inserted but never loaded (offline, dead video): fall back to the hero.
+  // Inserted but never loaded (offline): fall back to the hero.
   useEffect(() => {
     if (!inserted || loaded || failed) return;
     const timer = window.setTimeout(() => setFailed(true), LOAD_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, [inserted, loaded, failed]);
+
+  // A probe failure after insertion (slow probe, embed already up): pull the
+  // embed at once so the static hero shows for the rest of the slide.
+  useEffect(() => {
+    if (failed) setInserted(false);
+  }, [failed]);
 
   if (failed) return null;
 
