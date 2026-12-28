@@ -1172,11 +1172,11 @@ body {
   justify-content: center;
   width: 22px;
   height: 22px;
-  border: 1px solid rgba(63, 195, 128, 0.6);
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
   border-radius: 50%;
   background: rgba(7, 8, 10, 0.75);
   backdrop-filter: blur(4px);
-  color: var(--ok);
+  color: var(--accent);
 }
 
 .episode-body {
@@ -2833,4 +2833,25 @@ code {
   flex: 1;
   min-width: 0;
   height: 36px;
+}
+
+/* ---- watched badges + My List rail ---------------------------------------- */
+
+/* Small watched check on poster cards (movies with a completed session).
+   Top-left so it never collides with the watchlist + in the top-right. */
+.poster-watched {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  border-radius: 50%;
+  background: rgba(7, 8, 10, 0.78);
+  backdrop-filter: blur(4px);
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }

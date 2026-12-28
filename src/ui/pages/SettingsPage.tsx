@@ -11,6 +11,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useProfiles } from "../../store/profiles";
 import { useAppSettings } from "../../store/appSettings";
 import { getRegisteredProgressStore } from "../../store/progressContract";
+import { clearProfileWatched, countWatchedMarks } from "../../store/progress";
 import { ACCENT_PRESETS, resolveAccent, isValidHexColor } from "../theme/accents";
 import { BRAND } from "../theme/theme";
 import { captureMode, captureReadyOnce } from "../capture";
@@ -55,6 +56,17 @@ function CynoraPanel() {
   const resumeCount = contractPoints
     ? contractPoints.length
     : activeProfile.resumePoints.length;
+  // Watched marks count as history too: a finished title keeps its badge
+  // until this Clear (resume points and marks go together).
+  const watchedCount = countWatchedMarks(activeProfile.id);
+  const historyBits = [
+    resumeCount > 0
+      ? `${resumeCount} resume ${resumeCount === 1 ? "point" : "points"}`
+      : null,
+    watchedCount > 0 ? `${watchedCount} watched` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <section className="panel">
@@ -78,17 +90,15 @@ function CynoraPanel() {
         <div className="settings-pref-text">
           <div className="settings-pref-name">Watch history</div>
           <div className="settings-pref-sub">
-            {resumeCount === 0
-              ? "No resume points saved for this profile."
-              : `${resumeCount} resume ${resumeCount === 1 ? "point" : "points"} saved for ${
-                  activeProfile.name
-                }. Clearing keeps the watchlist.`}
+            {historyBits
+              ? `${historyBits} saved for ${activeProfile.name}. Clearing keeps the watchlist.`
+              : "No watch history saved for this profile."}
           </div>
         </div>
         <button
           type="button"
           className="btn-ghost danger"
-          disabled={resumeCount === 0}
+          disabled={historyBits === ""}
           onClick={() => setConfirming(true)}
         >
           Clear
@@ -97,7 +107,7 @@ function CynoraPanel() {
       {confirming && (
         <ConfirmDialog
           title="Clear watch history?"
-          body={`Removes the resume points ${BRAND.name} keeps for ${activeProfile.name} on this device. The engine's own watched state is not touched.`}
+          body={`Removes the resume points and watched marks ${BRAND.name} keeps for ${activeProfile.name} on this device. The engine's own watched state is not touched.`}
           confirmLabel="Clear history"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
@@ -107,6 +117,7 @@ function CynoraPanel() {
               }
             }
             resumeClear();
+            clearProfileWatched(activeProfile.id);
             setConfirming(false);
           }}
         />

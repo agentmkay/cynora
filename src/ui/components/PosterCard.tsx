@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { NavLink, useNavigate } from "react-router-dom";
 import { Check, Info, Play, Plus } from "lucide-react";
 import type { MediaItem } from "../../api/types";
+import { isWatched } from "../../store/progress";
 import { useProfiles } from "../../store/profiles";
 
 const SHOW_DELAY_MS = 380;
@@ -28,9 +29,14 @@ export function PosterCard({
   /** Show the hover quick-info card (rails only). */
   quickInfo?: boolean;
 }) {
-  const { watchlistHas, watchlistAdd, watchlistRemove } = useProfiles();
+  const { activeProfile, watchlistHas, watchlistAdd, watchlistRemove } = useProfiles();
   const navigate = useNavigate();
   const saved = watchlistHas(item.type, item.tmdb_id);
+  // Watched is only knowable for movies: a show's badge would need episode
+  // data the poster doesn't carry, so shows stay unbadged (honest, not faked).
+  const watched =
+    item.type === "movie" &&
+    isWatched({ type: "movie", tmdbId: item.tmdb_id }, activeProfile?.id);
 
   const cardRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<number | undefined>(undefined);
@@ -121,6 +127,11 @@ export function PosterCard({
                 {item.title.slice(0, 1)}
               </span>
             )}
+            {watched ? (
+              <span className="poster-watched" title="Watched">
+                <Check size={11} strokeWidth={3} aria-hidden />
+              </span>
+            ) : null}
           </span>
           <span className="poster-caption">
             <span className="poster-title">{item.title}</span>
