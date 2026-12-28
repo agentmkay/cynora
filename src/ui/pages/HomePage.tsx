@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { HeroBanner } from "../components/HeroBanner";
 import { CatalogSection } from "../components/CatalogSection";
 import { ContinueWatchingSection } from "../components/ContinueWatching";
+import { MyListSection } from "../components/MyListSection";
 import { Splash } from "../components/Splash";
 import { useCatalog } from "../useCatalog";
 import { useSlow } from "../useSlow";
@@ -73,6 +74,9 @@ export function HomePage() {
         </div>
       ) : null}
       <ContinueWatchingSection />
+      {/* My List sits just under the hero / continue-watching band, before
+          the engine catalog rails. Renders nothing while the list is empty. */}
+      <MyListSection />
       {sections.map(({ key, title, catalog }) => (
         <CatalogSection key={key} title={title} state={catalog} />
       ))}
