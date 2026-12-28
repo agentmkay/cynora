@@ -60,7 +60,10 @@ export function TitlePage() {
   const isShow = type === "show" && validRoute;
   const seasons: SeasonSummary[] =
     isShow && details && !isMovie(details) ? details.seasons : [];
-  const requestedSeason = Number(searchParams.get("s"));
+  // A missing ?s must not read as season 0 (Number(null) === 0): no param or
+  // an empty value means "no explicit season", and the default below picks 1.
+  const rawSeason = searchParams.get("s");
+  const requestedSeason = rawSeason !== null && rawSeason !== "" ? Number(rawSeason) : NaN;
   const selectedSeason = seasons.find((entry) => entry.season_number === requestedSeason)
     ?.season_number ??
     (seasons.some((entry) => entry.season_number === 1)
@@ -328,7 +331,13 @@ export function TitlePage() {
             </span>
           </div>
           {selectedSeason !== undefined && (
-            <EpisodeList season={season} loading={seasonLoading} onSelect={playEpisode} />
+            <EpisodeList
+              season={season}
+              loading={seasonLoading}
+              onSelect={playEpisode}
+              showTmdbId={id}
+              profileId={activeProfile?.id}
+            />
           )}
         </section>
       )}
