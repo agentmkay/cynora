@@ -2819,3 +2819,18 @@ code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ---- update checker (Settings -> Updates) --------------------------------------- */
+
+.updates-token-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.updates-token-row .field-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}

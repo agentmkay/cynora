@@ -1,0 +1,78 @@
+name: Release
+
+# Builds the release artifacts for a version tag and attaches them to a
+# GitHub Release named after the tag. Two parallel jobs: a macOS arm64 DMG
+# and a Windows x64 NSIS installer. GitHub Free minutes only — no paid
+# actions, no self-hosted runners.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    name: macOS dmg (arm64)
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        # --legacy-peer-deps: openapi-typescript still declares a TS 5 peer
+        # while the project builds with TS 7 (pre-existing repo state).
+        run: npm ci --legacy-peer-deps
+      - name: Build renderer and main
+        run: npm run build
+      - name: Fetch Elementum engine (darwin arm64)
+        run: bash scripts/get-engine.sh darwin_arm64
+      - name: Package dmg (unsigned)
+        run: npx electron-builder --mac dmg --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Attach dmg to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --title "Cynora $GITHUB_REF_NAME" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" release/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+
+  win:
+    name: Windows installer (x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+      - name: Build renderer and main
+        run: npm run build
+      - name: Fetch Elementum engine (windows x64)
+        run: npm run engine:get:win
+      - name: Package NSIS installer
+        run: npx electron-builder --win nsis --publish never
+      - name: Attach installer to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --title "Cynora $GITHUB_REF_NAME" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" release/*.exe --clobber --repo "$GITHUB_REPOSITORY"

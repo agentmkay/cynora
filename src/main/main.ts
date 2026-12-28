@@ -15,6 +15,7 @@ import { seedEngineSettings } from "./engineSetup";
 import { registerSettingsIpc } from "./appSettingsPersistence";
 import { registerAppInfoIpc } from "./appInfo";
 import { initProfilesStorage, registerProfilesIpc } from "./profilesPersistence";
+import { maybeAutoCheck, registerUpdatesIpc } from "./updateChecker";
 import { BRAND } from "../ui/theme/theme";
 
 // Dev runs keep profiles in a separate userData dir (Cynora-Dev).
@@ -132,6 +133,7 @@ function run(): void {
     registerProfilesIpc();
     registerSettingsIpc();
     registerAppInfoIpc(engine);
+    registerUpdatesIpc(() => win);
 
     ipcMain.on("cynora:capture-ready", async (_event, name: string) => {
       if (!captureDir || !win) return;
@@ -193,6 +195,8 @@ function run(): void {
     void engine.start().catch((error: unknown) => {
       console.error("engine start failed:", error);
     });
+    // Silent update check at most once a day; never blocks startup.
+    maybeAutoCheck();
   });
 
   app.on("activate", () => {

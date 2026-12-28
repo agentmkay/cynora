@@ -22,6 +22,19 @@ const bridge = {
     load: () => ipcRenderer.invoke("cynora:settings-load"),
     save: (settings: unknown) => ipcRenderer.invoke("cynora:settings-save", settings),
   },
+  updates: {
+    get: () => ipcRenderer.invoke("cynora:updates-get"),
+    checkNow: () => ipcRenderer.invoke("cynora:updates-check-now"),
+    setToken: (token: string | null) => ipcRenderer.invoke("cynora:updates-set-token", token),
+    openReleases: () => ipcRenderer.invoke("cynora:updates-open-releases"),
+    onStatus: (callback: (status: unknown) => void) => {
+      const listener = (_event: IpcRendererEvent, status: unknown) => callback(status);
+      ipcRenderer.on("cynora:updates-status", listener);
+      return () => {
+        ipcRenderer.removeListener("cynora:updates-status", listener);
+      };
+    },
+  },
   getAppVersion: () => ipcRenderer.invoke("cynora:app-version"),
   getBrandLogo: () => ipcRenderer.invoke("cynora:brand-logo"),
   getDevInfo: () => ipcRenderer.invoke("cynora:dev-info"),
