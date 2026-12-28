@@ -13,9 +13,11 @@ const FILE_NAME = "profiles.json";
 /** Dev runs (electron .) keep their profiles out of the packaged app's data
  * dir, so verification seeds never leak into the real Cynora profile file.
  * CYNORA_USER_DATA overrides the dev dir name so parallel dev instances can
- * run side by side (each Electron user data dir must be exclusive). */
+ * run side by side (each Electron user data dir must be exclusive) - and it
+ * also works for packaged launches, so a packaged build can be verified
+ * against an isolated data dir without ever touching the real one. */
 export function initProfilesStorage(): void {
-  if (!app.isPackaged) {
+  if (!app.isPackaged || process.env.CYNORA_USER_DATA) {
     const dirName = process.env.CYNORA_USER_DATA || "Cynora-Dev";
     app.setPath("userData", path.join(app.getPath("appData"), dirName));
   }
