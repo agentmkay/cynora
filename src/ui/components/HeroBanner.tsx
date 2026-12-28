@@ -9,6 +9,7 @@ import { getMovie, getShow } from "../../api/endpoints";
 import type { MediaItem, MovieDetails, ShowDetails } from "../../api/types";
 import { pickLogo } from "../pickLogo";
 import { captureMode } from "../capture";
+import { HeroTrailer, pickTrailer } from "./HeroTrailer";
 
 const ROTATE_MS = 8_000;
 const MAX_FEATURED = 5;
@@ -18,6 +19,7 @@ interface HeroDetail {
   overview: string | null;
   genres: string[];
   rating: number | null;
+  trailerKey: string | null;
 }
 
 export function HeroBanner({ items }: { items: MediaItem[] }) {
@@ -31,6 +33,7 @@ export function HeroBanner({ items }: { items: MediaItem[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [details, setDetails] = useState<Record<string, HeroDetail | "pending">>({});
+  const [soundOn, setSoundOn] = useState(false);
   const navigate = useNavigate();
 
   const active = featured[index % Math.max(featured.length, 1)] ?? null;
@@ -56,6 +59,7 @@ export function HeroBanner({ items }: { items: MediaItem[] }) {
             overview: result.overview || active.overview || null,
             genres: result.genres.slice(0, 3),
             rating: result.rating ?? active.rating ?? null,
+            trailerKey: pickTrailer(result.videos)?.key ?? null,
           },
         }));
       })
@@ -85,6 +89,11 @@ export function HeroBanner({ items }: { items: MediaItem[] }) {
     if (index >= featured.length) setIndex(0);
   }, [featured.length, index]);
 
+  // Every featured title starts its preview muted again.
+  useEffect(() => {
+    setSoundOn(false);
+  }, [activeKey]);
+
   if (!active) return null;
   const activeDetail = activeKey ? details[activeKey] : undefined;
   const heroDetail = activeDetail && activeDetail !== "pending" ? activeDetail : null;
@@ -112,6 +121,13 @@ export function HeroBanner({ items }: { items: MediaItem[] }) {
             loading={item === active ? "eager" : "lazy"}
             draggable={false}
           />
+          {!captureMode && item === active && heroDetail?.trailerKey ? (
+            <HeroTrailer
+              videoKey={heroDetail.trailerKey}
+              soundOn={soundOn}
+              onSoundChange={setSoundOn}
+            />
+          ) : null}
           <div className="hero-scrim" aria-hidden />
         </div>
       ))}

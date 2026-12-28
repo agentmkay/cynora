@@ -1,7 +1,7 @@
 // Electron main process: window, engine lifecycle, IPC and the dev screenshot
 // capture flow (CYNORA_CAPTURE_DIR).
 
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, session } from "electron";
 import { mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -180,6 +180,23 @@ function run(): void {
   });
 
   app.whenReady().then(async () => {
+    // YouTube's embed player refuses to configure without an embedder
+    // identity (it renders "Error 153"): the packaged app loads from
+    // file://, which sends no Referer at all, so name the app on the bare
+    // embed frame request. Requests the player itself makes once the frame
+    // is up carry youtube-nocookie referrers, and dev's http origin sends
+    // its own Referer - both are left untouched.
+    session.defaultSession.webRequest.onBeforeSendHeaders(
+      { urls: ["https://www.youtube-nocookie.com/embed/*"] },
+      (details, callback) => {
+        const requestHeaders = { ...details.requestHeaders };
+        if (!requestHeaders.Referer && !requestHeaders.referer) {
+          requestHeaders.Referer = "https://app.cynora.desktop/";
+        }
+        callback({ requestHeaders });
+      },
+    );
+
     registerIpc();
     createWindow();
     engine.onStatus((status) => {
