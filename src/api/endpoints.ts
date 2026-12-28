@@ -41,14 +41,28 @@ export interface ListParams {
   signal?: AbortSignal;
 }
 
+/** The engine's movie `by_genre` handler can emit the same title twice on one
+ * page (verified live 0.1.123: a library title repeated inside the TMDB
+ * window). Grids key cards by type+id, so drop repeats at the boundary. */
+function dedupePage(page: MediaItemPage): MediaItemPage {
+  const seen = new Set<string>();
+  const items = page.items.filter((item) => {
+    const key = `${item.type}-${item.tmdb_id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return items.length === page.items.length ? page : { ...page, items };
+}
+
 export function listMovies(list: MovieListName, params: ListParams = {}): Promise<MediaItemPage> {
   const { signal, ...rest } = params;
-  return request<MediaItemPage>(`/movies/lists/${list}`, { params: rest, signal, timeoutMs: 30_000 });
+  return request<MediaItemPage>(`/movies/lists/${list}`, { params: rest, signal, timeoutMs: 30_000 }).then(dedupePage);
 }
 
 export function listShows(list: ShowListName, params: ListParams = {}): Promise<MediaItemPage> {
   const { signal, ...rest } = params;
-  return request<MediaItemPage>(`/shows/lists/${list}`, { params: rest, signal, timeoutMs: 30_000 });
+  return request<MediaItemPage>(`/shows/lists/${list}`, { params: rest, signal, timeoutMs: 30_000 }).then(dedupePage);
 }
 
 export function listMovieGenres(signal?: AbortSignal): Promise<Genre[]> {
@@ -209,6 +223,8 @@ export interface LibraryListParams {
   state?: "watched" | "unwatched" | "started";
   sort?: "added" | "watched" | "title" | "year" | "rating";
   order?: "asc" | "desc";
+  /** A genre name from /library/{media}/filters, same lang. */
+  genre?: string;
   signal?: AbortSignal;
 }
 

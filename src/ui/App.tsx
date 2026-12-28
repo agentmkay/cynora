@@ -9,6 +9,7 @@ import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { TitleCaptureFlow } from "./dev/titleFlow";
 import { HomePage } from "./pages/HomePage";
+import { GenresPage } from "./pages/GenresPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { PersonPage } from "./pages/PersonPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
@@ -52,6 +53,7 @@ export function App() {
                         <main className="content">
                           <Routes>
                             <Route path="/" element={<HomePage />} />
+                            <Route path="/genres" element={<GenresPage />} />
                             <Route path="/library" element={<LibraryPage />} />
                             <Route path="/person/:id" element={<PersonPage />} />
                             <Route path="/settings" element={<SettingsPage engine={engine} />} />

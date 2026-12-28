@@ -5,11 +5,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  listLibraryFilters,
   listLibraryMovies,
   listLibraryShows,
   type LibraryListParams,
 } from "../../api/endpoints";
-import type { MediaItem } from "../../api/types";
+import type { LibraryFilters, MediaItem, MediaKind } from "../../api/types";
 import { PosterCard } from "../components/PosterCard";
 import { Splash } from "../components/Splash";
 import { useSlow } from "../useSlow";
@@ -18,11 +19,18 @@ import { captureMode, captureReadyOnce, waitForImages } from "../capture";
 
 type LibraryTab = "movies" | "shows" | "watchlist";
 type SortKey = "added" | "title" | "year" | "rating";
+type WatchlistChip = "all" | "movie" | "show";
 
 const TABS: { id: LibraryTab; label: string }[] = [
   { id: "movies", label: "Films" },
   { id: "shows", label: "Series" },
   { id: "watchlist", label: "Watchlist" },
+];
+
+const WATCHLIST_CHIPS: { id: WatchlistChip; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "movie", label: "Films" },
+  { id: "show", label: "Series" },
 ];
 
 const SORTS: { id: SortKey; label: string }[] = [
@@ -39,7 +47,11 @@ interface EngineQueryState {
   retry: () => void;
 }
 
-function useLibraryQuery(tab: "movies" | "shows", sort: SortKey): EngineQueryState {
+function useLibraryQuery(
+  tab: "movies" | "shows",
+  sort: SortKey,
+  genre: string | null,
+): EngineQueryState {
   const [items, setItems] = useState<MediaItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,6 +70,7 @@ function useLibraryQuery(tab: "movies" | "shows", sort: SortKey): EngineQuerySta
       params.sort = sort;
       params.order = "desc";
     }
+    if (genre) params.genre = genre;
     const load = tab === "movies" ? listLibraryMovies(params) : listLibraryShows(params);
     load
       .then((page) => {
@@ -71,9 +84,40 @@ function useLibraryQuery(tab: "movies" | "shows", sort: SortKey): EngineQuerySta
         setLoading(false);
       });
     return () => controller.abort();
-  }, [tab, sort, attempt]);
+  }, [tab, sort, genre, attempt]);
 
   return { items, error, loading, retry };
+}
+
+// The filters call reads every library item's details from TMDB (slow on a
+// first run for a large library), so one result per media kind per session.
+const filtersCache = new Map<MediaKind, LibraryFilters>();
+
+function useLibraryFilters(media: MediaKind): LibraryFilters | null {
+  const [filters, setFilters] = useState<LibraryFilters | null>(
+    () => filtersCache.get(media) ?? null,
+  );
+
+  useEffect(() => {
+    const cached = filtersCache.get(media);
+    if (cached) {
+      setFilters(cached);
+      return;
+    }
+    const controller = new AbortController();
+    setFilters(null);
+    listLibraryFilters(media, controller.signal)
+      .then((result) => {
+        filtersCache.set(media, result);
+        if (!controller.signal.aborted) setFilters(result);
+      })
+      .catch(() => {
+        // No filters, no chips: the grid keeps working unfiltered.
+      });
+    return () => controller.abort();
+  }, [media]);
+
+  return filters;
 }
 
 function entryToItem(entry: {
@@ -102,8 +146,17 @@ export function LibraryPage() {
   const tab: LibraryTab =
     tabParam === "shows" || tabParam === "watchlist" ? tabParam : "movies";
   const [sort, setSort] = useState<SortKey>("added");
-  const engine = useLibraryQuery(tab === "shows" ? "shows" : "movies", sort);
+  const [genre, setGenre] = useState<string | null>(null);
+  const [watchlistChip, setWatchlistChip] = useState<WatchlistChip>("all");
+  const media = tab === "shows" ? "shows" : "movies";
+  const engine = useLibraryQuery(media, sort, tab === "watchlist" ? null : genre);
+  const filters = useLibraryFilters(media);
   const { activeProfile } = useProfiles();
+
+  // Genre sets differ between films and series; a fresh tab starts unfiltered.
+  useEffect(() => {
+    setGenre(null);
+  }, [tab]);
 
   const setTab = (next: LibraryTab) => {
     setSearchParams(next === "movies" ? {} : { tab: next }, { replace: true });
@@ -123,6 +176,8 @@ export function LibraryPage() {
   }, [tab, watchlistReady, engine.loading]);
 
   const watchlistCount = activeProfile?.watchlist.length ?? 0;
+  const genreOptions = tab === "watchlist" ? [] : filters?.genres ?? [];
+  const showGenreChips = genreOptions.length > 0;
 
   return (
     <div className="library-page">
@@ -163,16 +218,69 @@ export function LibraryPage() {
         )}
       </div>
 
+      {showGenreChips || tab === "watchlist" ? (
+        <div className="library-chips" role="group" aria-label="Library filters">
+          {showGenreChips ? (
+            <>
+              <button
+                type="button"
+                className={`chip${genre === null ? " active" : ""}`}
+                aria-pressed={genre === null}
+                onClick={() => setGenre(null)}
+              >
+                All
+              </button>
+              {genreOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={`chip${genre === option.value ? " active" : ""}`}
+                  aria-pressed={genre === option.value}
+                  onClick={() => setGenre(genre === option.value ? null : option.value)}
+                >
+                  {option.name}
+                  <span className="chip-count">{option.count}</span>
+                </button>
+              ))}
+            </>
+          ) : (
+            WATCHLIST_CHIPS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                className={`chip${watchlistChip === id ? " active" : ""}`}
+                aria-pressed={watchlistChip === id}
+                onClick={() => setWatchlistChip(id)}
+              >
+                {label}
+              </button>
+            ))
+          )}
+        </div>
+      ) : null}
+
       {tab === "watchlist" ? (
-        <WatchlistTab />
+        <WatchlistTab chip={watchlistChip} />
       ) : (
-        <EngineTab tab={tab} state={engine} />
+        <EngineTab
+          tab={tab}
+          state={engine}
+          genreName={genre ? (genreOptions.find((option) => option.value === genre)?.name ?? genre) : null}
+        />
       )}
     </div>
   );
 }
 
-function EngineTab({ tab, state }: { tab: "movies" | "shows"; state: EngineQueryState }) {
+function EngineTab({
+  tab,
+  state,
+  genreName,
+}: {
+  tab: "movies" | "shows";
+  state: EngineQueryState;
+  genreName: string | null;
+}) {
   const slow = useSlow(state.loading);
   if (state.loading) {
     if (slow) {
@@ -206,6 +314,18 @@ function EngineTab({ tab, state }: { tab: "movies" | "shows"; state: EngineQuery
   }
 
   if ((state.items?.length ?? 0) === 0) {
+    if (genreName) {
+      return (
+        <div className="empty">
+          <h2 className="empty-title">No {genreName.toLowerCase()} {tab === "movies" ? "films" : "series"} here</h2>
+          <p className="empty-copy">
+            Nothing in the engine&rsquo;s library matches {genreName} — another genre may have
+            more.
+          </p>
+          <p className="empty-note">Titles you&rsquo;ve saved live on the Watchlist tab.</p>
+        </div>
+      );
+    }
     return tab === "movies" ? (
       <div className="empty">
         <h2 className="empty-title">Your film library is empty</h2>
@@ -236,14 +356,18 @@ function EngineTab({ tab, state }: { tab: "movies" | "shows"; state: EngineQuery
   );
 }
 
-function WatchlistTab() {
+function WatchlistTab({ chip }: { chip: WatchlistChip }) {
   const { activeProfile } = useProfiles();
-  const entries = activeProfile?.watchlist ?? [];
+  const entries = (activeProfile?.watchlist ?? []).filter(
+    (entry) => chip === "all" || entry.type === chip,
+  );
 
   if (entries.length === 0) {
     return (
       <div className="empty">
-        <h2 className="empty-title">Nothing saved yet</h2>
+        <h2 className="empty-title">
+          {chip === "all" ? "Nothing saved yet" : `No ${chip === "movie" ? "films" : "series"} saved yet`}
+        </h2>
         <p className="empty-copy">
           Hover any poster and tap the + to keep it here for later.
         </p>
