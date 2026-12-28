@@ -77,7 +77,10 @@ function run(): void {
       title: BRAND.name,
       backgroundColor: "#07080a",
       titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-      trafficLightPosition: { x: 18, y: 20 },
+      // Lights centered in the rail's controls band: x 8 clears the rail's
+      // right border (the group spans 8..67 of the 68px rail), y 24 puts the
+      // 12px buttons on the top bar's center line (60px bar, center 30).
+      trafficLightPosition: { x: 8, y: 24 },
       show: false,
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"),

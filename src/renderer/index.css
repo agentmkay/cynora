@@ -102,8 +102,11 @@ body {
   z-index: 30;
 }
 
+/* macOS: the rail's top band is the window-controls zone — the traffic lights
+ * (12px buttons centered on the 60px top-bar line) own it, and the brand mark
+ * starts below the top-bar line like the rest of the sidebar content. */
 .platform-darwin .sidebar {
-  padding-top: 44px;
+  padding-top: 68px;
 }
 
 /* Brand mark: image when a logo has been dropped in, wordmark otherwise. */
