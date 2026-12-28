@@ -15,6 +15,7 @@ export function SearchBox() {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const focusOnExpand = useRef(false);
   const blurTimer = useRef<number | undefined>(undefined);
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
@@ -25,9 +26,31 @@ export function SearchBox() {
   const captureSearchDone = useRef(false);
 
   const expand = (focus = true) => {
+    if (focus) {
+      const mounted = inputRef.current;
+      if (mounted) {
+        // Already expanded (e.g. "/" pressed again while blurred): focus now.
+        mounted.focus();
+        if (mounted.value) mounted.select();
+      } else {
+        // Fresh mount: focus once the input actually exists (below).
+        focusOnExpand.current = true;
+      }
+    }
     setExpanded(true);
-    if (focus) inputRef.current?.focus();
   };
+
+  // The input mounts with `expanded`; a focus() call in the keydown/click
+  // handler would run against the not-yet-committed tree and silently miss.
+  // Focus (and select any existing text) on the commit instead.
+  useEffect(() => {
+    if (!expanded || !focusOnExpand.current) return;
+    focusOnExpand.current = false;
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus();
+    if (input.value) input.select();
+  }, [expanded]);
 
   const collapse = () => {
     setQuery("");
