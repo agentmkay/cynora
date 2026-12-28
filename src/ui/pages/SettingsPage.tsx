@@ -4,6 +4,8 @@ import { Check } from "lucide-react";
 import type { SystemInfo } from "../../api/types";
 import { getSystemInfo } from "../../api/endpoints";
 import type { EngineStatus } from "../../engine/EngineManager";
+import type { UpdateStatus } from "../../main/updateChecker";
+import { UPDATE_REPO } from "../../main/updateCheck";
 import { Avatar } from "../components/avatars";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useProfiles } from "../../store/profiles";
@@ -25,6 +27,7 @@ export function SettingsPage({ engine }: { engine: EngineStatus }) {
     <div className="settings">
       <CynoraPanel />
       <AppearancePanel />
+      <UpdatesPanel />
       <DeveloperPanel engine={engine} />
       <AboutPanel />
     </div>
@@ -166,6 +169,177 @@ function AppearancePanel() {
       </p>
     </section>
   );
+}
+
+function UpdatesPanel() {
+  const [status, setStatus] = useState<UpdateStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tokenDraft, setTokenDraft] = useState("");
+
+  useEffect(() => {
+    const bridge = window.cynora?.updates;
+    if (!bridge) return;
+    let cancelled = false;
+    void bridge
+      .get()
+      .then((next) => {
+        if (!cancelled) setStatus(next);
+      })
+      .catch(() => undefined);
+    const unsubscribe = bridge.onStatus((next) => {
+      if (!cancelled) setStatus(next);
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
+
+  // Plain-browser preview has no update bridge: the panel simply hides.
+  if (!status) return null;
+
+  const checkNow = async () => {
+    const bridge = window.cynora?.updates;
+    if (!bridge) return;
+    setBusy(true);
+    try {
+      setStatus(await bridge.checkNow());
+    } catch {
+      // Keep the last snapshot; the push channel delivers the fresh one.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveToken = async () => {
+    const bridge = window.cynora?.updates;
+    const token = tokenDraft.trim();
+    if (!bridge || !token) return;
+    setBusy(true);
+    try {
+      setStatus(await bridge.setToken(token));
+      setTokenDraft("");
+    } catch {
+      // Same as above: the push channel carries the result.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearToken = async () => {
+    const bridge = window.cynora?.updates;
+    if (!bridge) return;
+    setBusy(true);
+    try {
+      setStatus(await bridge.setToken(null));
+    } catch {
+      // Ignore; the push channel carries the result.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const lastChecked = status.lastCheckedAt ? relativeAge(status.lastCheckedAt) : null;
+
+  let name: string;
+  let sub: string;
+  if (status.state === "available" && status.releaseUrl) {
+    name = "Update available — grab it from the releases page";
+    sub = `Version ${status.latestVersion} is out (this install: ${status.currentVersion}).`;
+  } else if (status.state === "unavailable" && status.reason === "blocked") {
+    name = "Update check unavailable";
+    sub = status.tokenPresent
+      ? "The saved GitHub token was rejected — paste a fresh one below."
+      : `The release repo is private, so update checks need a GitHub token with read access to ${UPDATE_REPO}. Paste one below; without one ${BRAND.name} stays silent.`;
+  } else if (status.state === "unavailable") {
+    name = "Couldn't check for updates";
+    sub = "GitHub wasn't reachable (offline?). The check retries the next time Cynora starts.";
+  } else if (status.state === "checking") {
+    name = "Checking for updates…";
+    sub = lastChecked ? `Last checked ${lastChecked}.` : "First check on this device.";
+  } else if (status.state === "idle") {
+    name = "No check yet";
+    sub = "Cynora checks once a day when it starts.";
+  } else {
+    name = "You're up to date";
+    sub = lastChecked
+      ? `Last checked ${lastChecked}. Checks run once a day on launch.`
+      : "Checks run once a day on launch.";
+  }
+
+  return (
+    <section className="panel">
+      <h2 className="panel-title">Updates</h2>
+      <div className="settings-pref-row">
+        <div className="settings-pref-text">
+          <div className="settings-pref-name">{name}</div>
+          <div className="settings-pref-sub">{sub}</div>
+        </div>
+        {status.state === "available" && status.releaseUrl ? (
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => void window.cynora?.updates?.openReleases()}
+          >
+            Open releases page
+          </button>
+        ) : (
+          <button type="button" className="btn-ghost" disabled={busy} onClick={() => void checkNow()}>
+            {busy ? "Checking…" : "Check now"}
+          </button>
+        )}
+      </div>
+      <div className="settings-pref-row">
+        <div className="settings-pref-text">
+          <div className="settings-pref-name">GitHub token</div>
+          <div className="settings-pref-sub">
+            Optional. Lets update checks read the private releases; stored only on this device.
+          </div>
+        </div>
+        {status.tokenPresent && (
+          <button
+            type="button"
+            className="btn-ghost danger"
+            disabled={busy}
+            onClick={() => void clearToken()}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      <div className="updates-token-row">
+        <input
+          className="field-input"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Paste a GitHub token (optional)"
+          value={tokenDraft}
+          onChange={(event) => setTokenDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void saveToken();
+          }}
+        />
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={busy || !tokenDraft.trim()}
+          onClick={() => void saveToken()}
+        >
+          Save
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function relativeAge(timestamp: number): string {
+  const minutes = Math.round((Date.now() - timestamp) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
 }
 
 function DeveloperPanel({ engine }: { engine: EngineStatus }) {
