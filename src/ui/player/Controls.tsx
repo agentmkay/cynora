@@ -12,6 +12,7 @@ import {
   Pause,
   Play,
   Rewind,
+  Volume,
   Volume1,
   Volume2,
   VolumeX,
@@ -106,7 +107,9 @@ export function Controls(props: ControlsProps) {
   };
 
   const OsdIcon = osd ? OSD_ICONS[osd.icon] : null;
-  const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
+  // Muted gets the crossed speaker; unmuted zero volume gets the plain
+  // speaker so the two states never look the same.
+  const VolumeIcon = muted ? VolumeX : volume === 0 ? Volume : volume < 0.5 ? Volume1 : Volume2;
 
   return (
     <div className={`player-ui${visible ? " is-visible" : ""}`}>

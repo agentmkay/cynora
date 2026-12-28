@@ -11,6 +11,8 @@ import {
 } from "../../api/endpoints";
 import type { MediaItem } from "../../api/types";
 import { PosterCard } from "../components/PosterCard";
+import { Splash } from "../components/Splash";
+import { useSlow } from "../useSlow";
 import { useProfiles } from "../../store/profiles";
 import { captureMode, captureReadyOnce, waitForImages } from "../capture";
 
@@ -171,7 +173,15 @@ export function LibraryPage() {
 }
 
 function EngineTab({ tab, state }: { tab: "movies" | "shows"; state: EngineQueryState }) {
+  const slow = useSlow(state.loading);
   if (state.loading) {
+    if (slow) {
+      return (
+        <div className="section-splash">
+          <Splash variant="inline" size={92} label="Opening the library…" />
+        </div>
+      );
+    }
     return (
       <div className="poster-grid" aria-hidden>
         {Array.from({ length: 8 }, (_, index) => (
@@ -198,19 +208,21 @@ function EngineTab({ tab, state }: { tab: "movies" | "shows"; state: EngineQuery
   if ((state.items?.length ?? 0) === 0) {
     return tab === "movies" ? (
       <div className="empty">
-        <h2 className="empty-title">No films in the library yet</h2>
+        <h2 className="empty-title">Your film library is empty</h2>
         <p className="empty-copy">
-          Films appear here once they are in the engine&rsquo;s library.
+          Films land here once they&rsquo;re in the engine&rsquo;s library — grab something and
+          it&rsquo;ll show up.
         </p>
-        <p className="empty-note">Your own watchlist lives on the Watchlist tab.</p>
+        <p className="empty-note">Titles you&rsquo;ve saved live on the Watchlist tab.</p>
       </div>
     ) : (
       <div className="empty">
-        <h2 className="empty-title">No series in the library yet</h2>
+        <h2 className="empty-title">No series here yet</h2>
         <p className="empty-copy">
-          Series appear here once they are in the engine&rsquo;s library.
+          Series land here once they&rsquo;re in the engine&rsquo;s library — grab something and
+          it&rsquo;ll show up.
         </p>
-        <p className="empty-note">Your own watchlist lives on the Watchlist tab.</p>
+        <p className="empty-note">Titles you&rsquo;ve saved live on the Watchlist tab.</p>
       </div>
     );
   }
@@ -231,9 +243,9 @@ function WatchlistTab() {
   if (entries.length === 0) {
     return (
       <div className="empty">
-        <h2 className="empty-title">Your watchlist is empty</h2>
+        <h2 className="empty-title">Nothing saved yet</h2>
         <p className="empty-copy">
-          Hover any poster and use the + button to save it here.
+          Hover any poster and tap the + to keep it here for later.
         </p>
         <p className="empty-note">The watchlist is per profile and lives on this device.</p>
       </div>

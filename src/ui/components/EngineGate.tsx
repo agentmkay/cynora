@@ -5,7 +5,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { engineOrigin, setEngineOrigin } from "../../api/client";
 import { getSystemInfo } from "../../api/endpoints";
 import type { EngineStatus } from "../../engine/EngineManager";
+import { useDeveloperMode } from "../../store/appSettings";
 import { BRAND } from "../theme/theme";
+import { Splash } from "./Splash";
 import iconUrl from "../../renderer/assets/icon-256.png";
 
 export function EngineGate({ children }: { children: (status: EngineStatus) => ReactNode }) {
@@ -71,7 +73,7 @@ export function EngineGate({ children }: { children: (status: EngineStatus) => R
   }, []);
 
   if (!status || status.state === "starting") {
-    return <Splash origin={status?.origin ?? null} firstRun={status?.firstRun === true} />;
+    return <GateSplash origin={status?.origin ?? null} firstRun={status?.firstRun === true} />;
   }
   if (status.state !== "ready") {
     return <OfflinePanel status={status} />;
@@ -79,18 +81,20 @@ export function EngineGate({ children }: { children: (status: EngineStatus) => R
   return <>{children(status)}</>;
 }
 
-function Splash({ origin, firstRun }: { origin: string | null; firstRun: boolean }) {
+function GateSplash({ origin, firstRun }: { origin: string | null; firstRun: boolean }) {
+  const developerMode = useDeveloperMode();
   return (
-    <div className="gate">
-      <img className="gate-icon" src={iconUrl} alt="" aria-hidden />
-      <div className="gate-title">{BRAND.name}</div>
-      <div className="gate-sub">{firstRun ? "Setting up Cynora…" : "Connecting to the local engine"}</div>
-      {firstRun ? (
-        <div className="gate-origin">First launch: preparing the local engine, this can take a minute</div>
-      ) : (
-        origin && <div className="gate-origin">{origin}</div>
-      )}
-    </div>
+    <Splash
+      variant="full"
+      label={firstRun ? "Setting up Cynora…" : "Connecting to the local engine"}
+      sub={
+        firstRun
+          ? "First launch: preparing the local engine, this can take a minute"
+          : developerMode && origin
+            ? origin
+            : undefined
+      }
+    />
   );
 }
 

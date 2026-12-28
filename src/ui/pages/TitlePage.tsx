@@ -6,7 +6,6 @@ import type {
   CastMember,
   CrewMember,
   Episode,
-  Images,
   MovieDetails,
   Season,
   SeasonSummary,
@@ -15,6 +14,7 @@ import type {
 import { getResumePoint, isResumable, latestShowResumePoint, type ResumePoint } from "../../store/progress";
 import { useProfiles } from "../../store/profiles";
 import { formatClock } from "../player/format";
+import { pickLogo } from "../pickLogo";
 import { EpisodeList } from "../components/EpisodeList";
 import { ScrollRow } from "../components/ScrollRow";
 
@@ -29,17 +29,6 @@ function formatRuntime(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
-}
-
-/** Preferred logo image: English first, then language-free, then whatever exists. */
-function pickLogo(images: Images | undefined): string | null {
-  const logos = images?.logos ?? [];
-  return (
-    logos.find((logo) => logo.language === "en")?.url ??
-    logos.find((logo) => logo.language === null)?.url ??
-    logos[0]?.url ??
-    null
-  );
 }
 
 interface RowPerson {

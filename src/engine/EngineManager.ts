@@ -159,7 +159,8 @@ export class EngineManager {
   private sweepStaleEngines(): void {
     if (!this.lastSpawnedSettingsPath) return;
     try {
-      const out = execFileSync("pgrep", ["-f", `-configPath=${this.lastSpawnedSettingsPath}`], {
+      // "--" keeps the leading dash of the pattern out of pgrep's own flags.
+      const out = execFileSync("pgrep", ["-f", "--", `-configPath=${this.lastSpawnedSettingsPath}`], {
         encoding: "utf8",
       });
       for (const pidText of out.split("\n").filter(Boolean)) {

@@ -10,29 +10,19 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { AVATAR_LIST, Avatar } from "./avatars";
+import { Splash } from "./Splash";
 import { useProfiles } from "../../store/profiles";
 import type { AvatarId } from "../../store/profilesTypes";
-import { BRAND } from "../theme/theme";
 import iconUrl from "../../renderer/assets/icon-256.png";
 import { captureMode, captureReadyOnce } from "../capture";
 
 export function ProfileGate({ children }: { children: ReactNode }) {
   const { snapshot } = useProfiles();
 
-  if (!snapshot) return <Splash />;
+  if (!snapshot) return <Splash variant="full" label="Loading profiles" />;
   if (snapshot.profiles.length === 0) return <OnboardingCreate />;
   if (!snapshot.activeProfileId) return <ProfilePicker />;
   return <>{children}</>;
-}
-
-function Splash() {
-  return (
-    <div className="gate">
-      <img className="gate-icon" src={iconUrl} alt="" aria-hidden />
-      <div className="gate-title">{BRAND.name}</div>
-      <div className="gate-sub">Loading profiles</div>
-    </div>
-  );
 }
 
 function AvatarOptions({

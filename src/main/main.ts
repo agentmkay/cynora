@@ -12,6 +12,8 @@ import {
   resolveEngineBinary,
 } from "../engine/EngineManager";
 import { seedEngineSettings } from "./engineSetup";
+import { registerSettingsIpc } from "./appSettingsPersistence";
+import { registerAppInfoIpc } from "./appInfo";
 import { initProfilesStorage, registerProfilesIpc } from "./profilesPersistence";
 import { BRAND } from "../ui/theme/theme";
 
@@ -125,6 +127,8 @@ function run(): void {
   function registerIpc(): void {
     ipcMain.handle("cynora:engine-status", () => engine.getStatus());
     registerProfilesIpc();
+    registerSettingsIpc();
+    registerAppInfoIpc(engine);
 
     ipcMain.on("cynora:capture-ready", async (_event, name: string) => {
       if (!captureDir || !win) return;

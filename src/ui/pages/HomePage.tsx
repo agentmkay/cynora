@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
+import { HeroBanner } from "../components/HeroBanner";
 import { CatalogSection } from "../components/CatalogSection";
 import { ContinueWatchingSection } from "../components/ContinueWatching";
+import { Splash } from "../components/Splash";
 import { useCatalog } from "../useCatalog";
+import { useSlow } from "../useSlow";
 import { captureMode, captureReadyOnce, waitForImages } from "../capture";
 
 const LIMIT = 18;
@@ -19,7 +22,6 @@ export function HomePage() {
   const shotName = searchParams.get("shot") ?? "home";
 
   const sections = [
-    { key: "trending", title: "Trending now", catalog: trending },
     { key: "popular", title: "Popular this week", catalog: popular },
     { key: "top_rated", title: "All-time greats", catalog: topRated },
   ];
@@ -27,6 +29,7 @@ export function HomePage() {
   // The gate guarantees the profile snapshot is loaded before home mounts, so
   // the continue-watching row is either populated or legitimately absent here.
   const firstLoaded = trending.items?.length ?? 0;
+  const heroSlow = useSlow(!trending.items && trending.loading && !trending.error);
   const alive = useRef(true);
   useEffect(() => {
     // Re-arm on every effect run: StrictMode's simulated cleanup during the
@@ -50,6 +53,25 @@ export function HomePage() {
 
   return (
     <div className="home">
+      {trending.items ? (
+        <HeroBanner items={trending.items} />
+      ) : trending.loading ? (
+        heroSlow ? (
+          <div className="hero-splash">
+            <Splash variant="inline" size={110} label="Setting the stage…" />
+          </div>
+        ) : (
+          <div className="skeleton-hero" aria-hidden />
+        )
+      ) : null}
+      {trending.error ? (
+        <div className="section-error">
+          <span>{trending.error}</span>
+          <button type="button" className="btn-ghost" onClick={trending.retry}>
+            Try again
+          </button>
+        </div>
+      ) : null}
       <ContinueWatchingSection />
       {sections.map(({ key, title, catalog }) => (
         <CatalogSection key={key} title={title} state={catalog} />

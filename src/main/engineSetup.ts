@@ -140,8 +140,9 @@ async function stopStage(child: ChildProcess, settingsPath: string): Promise<voi
     }
   }
   // Re-exec'd survivors keep the stage dir alive; sweep them by configPath.
+  // "--" keeps the leading dash of the pattern out of pgrep's own flags.
   try {
-    const out = execFileSync("pgrep", ["-f", `-configPath=${settingsPath}`], {
+    const out = execFileSync("pgrep", ["-f", "--", `-configPath=${settingsPath}`], {
       encoding: "utf8",
     });
     for (const pidText of out.split("\n").filter(Boolean)) {

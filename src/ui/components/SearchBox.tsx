@@ -9,10 +9,14 @@ const DEBOUNCE_MS = 250;
 const MAX_RESULTS = 8;
 const MIN_QUERY_LENGTH = 2;
 
+/** Top-right search: a collapsed icon that expands Netflix-style, focused
+ * with "/" from anywhere outside the player and text fields. */
 export function SearchBox() {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const blurTimer = useRef<number | undefined>(undefined);
+  const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -20,11 +24,33 @@ export function SearchBox() {
   const [active, setActive] = useState(0);
   const captureSearchDone = useRef(false);
 
-  // The sidebar search button focuses this field.
+  const expand = (focus = true) => {
+    setExpanded(true);
+    if (focus) inputRef.current?.focus();
+  };
+
+  const collapse = () => {
+    setQuery("");
+    setOpen(false);
+    setExpanded(false);
+  };
+
+  // "/" opens search from anywhere (except text fields and with modifiers).
   useEffect(() => {
-    const focus = () => inputRef.current?.focus();
-    window.addEventListener("cynora:focus-search", focus);
-    return () => window.removeEventListener("cynora:focus-search", focus);
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const origin = event.target as HTMLElement | null;
+      if (
+        origin &&
+        (origin.tagName === "INPUT" || origin.tagName === "TEXTAREA" || origin.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      expand();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   // Screenshot mode: fill the dropdown with live results on request.
@@ -32,22 +58,27 @@ export function SearchBox() {
     if (!captureMode) return;
     const fill = () => {
       setQuery("dune");
-      inputRef.current?.focus();
+      setOpen(true);
+      expand();
     };
     window.addEventListener("cynora:capture-search", fill);
     return () => window.removeEventListener("cynora:capture-search", fill);
   }, []);
 
-  // A click outside closes the dropdown.
+  // A click outside closes the dropdown (and collapses when empty).
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setOpen(false);
+        if (!query.trim()) setExpanded(false);
       }
     };
     document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, []);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.clearTimeout(blurTimer.current);
+    };
+  }, [query]);
 
   // Debounced, aborted search. The engine handles one media type per call, so
   // a films call and a series call run together and merge.
@@ -73,11 +104,6 @@ export function SearchBox() {
         setResults(merged);
         setActive(0);
         setLoading(false);
-        if (captureMode) {
-          console.log(
-            `[search] merged=${merged.length} query=${query} done=${captureSearchDone.current}`,
-          );
-        }
         if (
           captureMode &&
           query === "dune" &&
@@ -87,12 +113,9 @@ export function SearchBox() {
           captureSearchDone.current = true;
           void waitForImages()
             .then(() => {
-              console.log("[search] images settled, sending capture-ready");
               captureReady("search");
               // Hand the screen back clean: the capture tour keeps walking.
-              setQuery("");
-              setOpen(false);
-              inputRef.current?.blur();
+              collapse();
             })
             .catch((error: unknown) => {
               console.error("[search] waitForImages failed:", error);
@@ -109,6 +132,8 @@ export function SearchBox() {
 
   const go = (item: MediaItem) => {
     setOpen(false);
+    setQuery("");
+    setExpanded(false);
     navigate(`/title/${item.type}/${item.tmdb_id}`);
   };
 
@@ -127,8 +152,15 @@ export function SearchBox() {
       const item = results[active];
       if (open && item) go(item);
     } else if (event.key === "Escape") {
-      setOpen(false);
-      inputRef.current?.blur();
+      event.stopPropagation();
+      if (query) {
+        setQuery("");
+        inputRef.current?.focus();
+      } else {
+        setOpen(false);
+        setExpanded(false);
+        inputRef.current?.blur();
+      }
     }
   };
 
@@ -136,42 +168,68 @@ export function SearchBox() {
     open && (loading || results.length > 0 || query.trim().length >= MIN_QUERY_LENGTH);
 
   return (
-    <div ref={rootRef} className={`searchbox${showPanel ? " open" : ""}`}>
-      <Search size={16} className="searchbox-icon" aria-hidden />
-      <input
-        ref={inputRef}
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={onKeyDown}
-        placeholder="Search films and shows"
-        aria-label="Search films and shows"
-        role="combobox"
-        aria-expanded={showPanel}
-        aria-controls="cynora-search-results"
-        autoComplete="off"
-        spellCheck={false}
-      />
-      {query.length > 0 && (
+    <div ref={rootRef} className={`searchbox${expanded ? " expanded" : ""}`}>
+      {!expanded && (
         <button
           type="button"
-          className="searchbox-clear"
-          aria-label="Clear search"
-          onClick={() => {
-            setQuery("");
-            inputRef.current?.focus();
-          }}
+          className="searchbox-toggle"
+          aria-label="Search films and shows (press /)"
+          title="Search  ( / )"
+          onClick={() => expand()}
         >
-          <X size={14} aria-hidden />
+          <Search size={18} aria-hidden />
         </button>
+      )}
+      {expanded && (
+        <div className="searchbox-field">
+          <Search size={16} className="searchbox-icon" aria-hidden />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => {
+              // Let in-panel clicks land before collapsing an empty search.
+              blurTimer.current = window.setTimeout(() => {
+                setOpen(false);
+                if (!query.trim()) setExpanded(false);
+              }, 160);
+            }}
+            onKeyDown={onKeyDown}
+            placeholder="Search films and shows"
+            aria-label="Search films and shows"
+            role="combobox"
+            aria-expanded={showPanel}
+            aria-controls="cynora-search-results"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          {query.length > 0 && (
+            <button
+              type="button"
+              className="searchbox-clear"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+            >
+              <X size={14} aria-hidden />
+            </button>
+          )}
+        </div>
       )}
       {showPanel && (
         <div className="searchbox-panel" id="cynora-search-results" role="listbox">
-          {loading && results.length === 0 && <div className="searchbox-note">Searching</div>}
-          {!loading && results.length === 0 && <div className="searchbox-note">No matches</div>}
+          {loading && results.length === 0 && <div className="searchbox-note">Searching…</div>}
+          {!loading && results.length === 0 && (
+            <div className="searchbox-note">
+              No matches for &ldquo;{query.trim()}&rdquo;
+            </div>
+          )}
           {results.map((item, index) => (
             <button
               key={`${item.type}-${item.tmdb_id}`}

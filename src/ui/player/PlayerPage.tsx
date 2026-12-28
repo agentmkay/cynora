@@ -21,9 +21,11 @@ import {
 } from "../../store/progress";
 import { useProfiles } from "../../store/profiles";
 import { EngineDialogBox } from "../components/EngineDialogBox";
+import { Splash } from "../components/Splash";
 import { formatClock, formatRate, streamLabel } from "./format";
 import { Controls, type Osd, type OsdIcon } from "./Controls";
 import { usePlayback } from "./usePlayback";
+import { useSlow } from "../useSlow";
 import { useUiEvents } from "./useUiEvents";
 import "./player.css";
 
@@ -327,7 +329,7 @@ export function PlayerPage() {
       setVolume((current) => {
         const next = Math.min(1, Math.max(0, Number((current + delta).toFixed(2))));
         if (next > 0) setMuted(false);
-        showOsd(next === 0 ? "mute" : "volume", `Volume ${Math.round(next * 100)}%`);
+        showOsd("volume", `Volume ${Math.round(next * 100)}%`);
         return next;
       });
     },
@@ -507,6 +509,8 @@ export function PlayerPage() {
     status.phase === "starting" ||
     status.phase === "session" ||
     (status.phase === "ready" && videoBuffering && !videoError && playing);
+  // Long waits (resolving a torrent, buffering) swap the spinner for popcorn.
+  const busySlow = useSlow(busy);
 
   if (!valid) {
     return (
@@ -573,7 +577,11 @@ export function PlayerPage() {
 
       {busy ? (
         <div className="player-loading">
-          <div className="player-spinner" aria-hidden />
+          {busySlow ? (
+            <Splash variant="inline" size={72} />
+          ) : (
+            <div className="player-spinner" aria-hidden />
+          )}
           {loadingNote ? <div className="player-loading-note">{loadingNote}</div> : null}
         </div>
       ) : null}

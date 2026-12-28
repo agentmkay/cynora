@@ -12,6 +12,7 @@ import { HomePage } from "./pages/HomePage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { PersonPage } from "./pages/PersonPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
+import { SettingsProvider } from "../store/appSettings";
 import { ProfilesProvider } from "../store/profiles";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TitlePage } from "./pages/TitlePage";
@@ -31,7 +32,8 @@ export function App() {
 
   return (
     <HashRouter>
-      <ProfilesProvider>
+      <SettingsProvider>
+        <ProfilesProvider>
         <CaptureTour />
         <ShellUiEvents />
         <ProfileGate>
@@ -67,7 +69,8 @@ export function App() {
             )}
           </EngineGate>
         </ProfileGate>
-      </ProfilesProvider>
+        </ProfilesProvider>
+      </SettingsProvider>
     </HashRouter>
   );
 }

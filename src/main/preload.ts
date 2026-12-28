@@ -18,6 +18,13 @@ const bridge = {
     load: () => ipcRenderer.invoke("cynora:profiles-load"),
     save: (snapshot: unknown) => ipcRenderer.invoke("cynora:profiles-save", snapshot),
   },
+  settings: {
+    load: () => ipcRenderer.invoke("cynora:settings-load"),
+    save: (settings: unknown) => ipcRenderer.invoke("cynora:settings-save", settings),
+  },
+  getAppVersion: () => ipcRenderer.invoke("cynora:app-version"),
+  getBrandLogo: () => ipcRenderer.invoke("cynora:brand-logo"),
+  getDevInfo: () => ipcRenderer.invoke("cynora:dev-info"),
   onCaptureNext: (callback: () => void) => {
     const listener = () => callback();
     ipcRenderer.on("cynora:capture-next", listener);
