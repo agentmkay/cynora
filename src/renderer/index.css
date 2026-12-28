@@ -328,9 +328,11 @@ body {
 }
 
 .searchbox-panel {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
+  /* Portaled to body (SearchBox): anchored via inline top/right from the
+   * field's rect. Fixed + a solid z-index keeps it above every page layer —
+   * inside the top bar its z-index is trapped by the bar's backdrop-filter
+   * stacking context and the hero paints over it. */
+  position: fixed;
   width: 380px;
   max-height: min(430px, calc(100vh - var(--topbar-h) - 40px));
   overflow-y: auto;
@@ -341,7 +343,7 @@ body {
   box-shadow: var(--shadow-panel);
   animation: panel-in 0.16s ease-out;
   -webkit-app-region: no-drag;
-  z-index: 50;
+  z-index: 75;
 }
 
 @keyframes panel-in {

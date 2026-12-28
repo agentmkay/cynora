@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { searchMovies, searchShows } from "../../api/endpoints";
@@ -14,6 +15,7 @@ const MIN_QUERY_LENGTH = 2;
 export function SearchBox() {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const focusOnExpand = useRef(false);
   const blurTimer = useRef<number | undefined>(undefined);
@@ -88,13 +90,14 @@ export function SearchBox() {
     return () => window.removeEventListener("cynora:capture-search", fill);
   }, []);
 
-  // A click outside closes the dropdown (and collapses when empty).
+  // A click outside closes the dropdown (and collapses when empty). The
+  // results panel is portaled to body, so it counts as "inside" too.
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        setOpen(false);
-        if (!query.trim()) setExpanded(false);
-      }
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
+      if (!query.trim()) setExpanded(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => {
@@ -190,6 +193,15 @@ export function SearchBox() {
   const showPanel =
     open && (loading || results.length > 0 || query.trim().length >= MIN_QUERY_LENGTH);
 
+  // The panel is portaled to body so no ancestor stacking context (the top
+  // bar's backdrop-filter) can bury it; anchor it under the field.
+  const panelPos = (() => {
+    const root = rootRef.current;
+    if (!root || !showPanel) return null;
+    const r = root.getBoundingClientRect();
+    return { top: Math.round(r.bottom + 10), right: Math.round(window.innerWidth - r.right) };
+  })();
+
   return (
     <div ref={rootRef} className={`searchbox${expanded ? " expanded" : ""}`}>
       {!expanded && (
@@ -245,38 +257,47 @@ export function SearchBox() {
           )}
         </div>
       )}
-      {showPanel && (
-        <div className="searchbox-panel" id="cynora-search-results" role="listbox">
-          {loading && results.length === 0 && <div className="searchbox-note">Searching…</div>}
-          {!loading && results.length === 0 && (
-            <div className="searchbox-note">
-              No matches for &ldquo;{query.trim()}&rdquo;
-            </div>
-          )}
-          {results.map((item, index) => (
-            <button
-              key={`${item.type}-${item.tmdb_id}`}
-              type="button"
-              role="option"
-              aria-selected={index === active}
-              className={`searchbox-item${index === active ? " active" : ""}`}
-              onMouseEnter={() => setActive(index)}
-              onClick={() => go(item)}
-            >
-              <span className="searchbox-thumb">
-                {item.poster ? <img src={item.poster} alt="" loading="lazy" /> : null}
-              </span>
-              <span className="searchbox-text">
-                <span className="searchbox-title">{item.title}</span>
-                <span className="searchbox-sub">
-                  {[item.year, item.genres[0]].filter(Boolean).join(" · ")}
+      {showPanel &&
+        panelPos &&
+        createPortal(
+          <div
+            ref={panelRef}
+            className="searchbox-panel"
+            style={{ top: panelPos.top, right: panelPos.right }}
+            id="cynora-search-results"
+            role="listbox"
+          >
+            {loading && results.length === 0 && <div className="searchbox-note">Searching…</div>}
+            {!loading && results.length === 0 && (
+              <div className="searchbox-note">
+                No matches for &ldquo;{query.trim()}&rdquo;
+              </div>
+            )}
+            {results.map((item, index) => (
+              <button
+                key={`${item.type}-${item.tmdb_id}`}
+                type="button"
+                role="option"
+                aria-selected={index === active}
+                className={`searchbox-item${index === active ? " active" : ""}`}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => go(item)}
+              >
+                <span className="searchbox-thumb">
+                  {item.poster ? <img src={item.poster} alt="" loading="lazy" /> : null}
                 </span>
-              </span>
-              <span className="searchbox-kind">{item.type === "movie" ? "Film" : "Series"}</span>
-            </button>
-          ))}
-        </div>
-      )}
+                <span className="searchbox-text">
+                  <span className="searchbox-title">{item.title}</span>
+                  <span className="searchbox-sub">
+                    {[item.year, item.genres[0]].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="searchbox-kind">{item.type === "movie" ? "Film" : "Series"}</span>
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
