@@ -123,11 +123,21 @@ export function SearchBox() {
         searchShows(trimmed, { limit: 10, signal: controller.signal }),
       ]).then(([movies, shows]) => {
         if (controller.signal.aborted) return;
-        const merged = [
-          ...(movies.status === "fulfilled" ? movies.value.items : []),
-          ...(shows.status === "fulfilled" ? shows.value.items : []),
-        ].slice(0, MAX_RESULTS);
-        setResults(merged);
+        // Interleave the two relevance-ordered lists (films first) instead of
+        // concatenating: with films concatenated in front, the cap always ate
+        // the series results for any query with ten film matches ("friends"
+        // never surfaced Friends). Round-robin keeps each list's own order
+        // and gives both kinds slots in the dropdown.
+        const filmItems = movies.status === "fulfilled" ? movies.value.items : [];
+        const showItems = shows.status === "fulfilled" ? shows.value.items : [];
+        const merged: typeof filmItems = [];
+        for (let i = 0; i < Math.max(filmItems.length, showItems.length); i += 1) {
+          const film = filmItems[i];
+          const show = showItems[i];
+          if (film) merged.push(film);
+          if (show) merged.push(show);
+        }
+        setResults(merged.slice(0, MAX_RESULTS));
         setActive(0);
         setLoading(false);
         if (
