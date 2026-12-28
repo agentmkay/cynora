@@ -34,9 +34,11 @@ export function PosterCard({
   const saved = watchlistHas(item.type, item.tmdb_id);
   // Watched is only knowable for movies: a show's badge would need episode
   // data the poster doesn't carry, so shows stay unbadged (honest, not faked).
+  // The engine's own watched flag counts when a tracker is linked.
   const watched =
     item.type === "movie" &&
-    isWatched({ type: "movie", tmdbId: item.tmdb_id }, activeProfile?.id);
+    (Boolean(item.watched) ||
+      isWatched({ type: "movie", tmdbId: item.tmdb_id }, activeProfile?.id));
 
   const cardRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<number | undefined>(undefined);
