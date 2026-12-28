@@ -1,10 +1,11 @@
 import { NavLink } from "react-router-dom";
-import { Home, Library, Settings, UserRound } from "lucide-react";
+import { Home, Library, Shapes, Settings, UserRound } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { ProfileMenu } from "./ProfileMenu";
 
 const navItems = [
   { to: "/", icon: Home, label: "Home", end: true },
+  { to: "/genres", icon: Shapes, label: "Genres", end: false },
   { to: "/library", icon: Library, label: "Library", end: false },
   { to: "/settings", icon: Settings, label: "Settings", end: false },
   { to: "/profile", icon: UserRound, label: "Profile", end: false },
