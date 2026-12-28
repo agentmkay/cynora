@@ -39,6 +39,12 @@ function playbackRef(target: PlayerTarget): ProgressRef {
     : { type: "movie", tmdbId: target.tmdbId };
 }
 
+/** Numeric query param in either spelling, or null when absent/empty. */
+function parseEpisodeParam(searchParams: URLSearchParams, short: string, long: string): number | null {
+  const raw = searchParams.get(short) ?? searchParams.get(long);
+  return raw !== null && raw !== "" ? Number(raw) : null;
+}
+
 interface PlayerMeta {
   title: string;
   subtitle: string | null;
@@ -81,9 +87,10 @@ export function PlayerPage() {
 
   const startOver = searchParams.get("start") === "1";
   // Episode rows link ?season=&episode=; the resume link uses ?s=&e=. Accept
-  // both spellings, and let season 0 (specials) through.
-  const seasonParam = Number(searchParams.get("s") ?? searchParams.get("season"));
-  const episodeParam = Number(searchParams.get("e") ?? searchParams.get("episode"));
+  // both spellings, and let season 0 (specials) through - but a missing or
+  // empty param must not read as 0 (Number(null) === 0): fall back instead.
+  const seasonParam = parseEpisodeParam(searchParams, "s", "season");
+  const episodeParam = parseEpisodeParam(searchParams, "e", "episode");
 
   const showResume = useMemo(
     () => (routeType === "show" && valid ? latestShowResumePoint(routeId, activeProfile?.id) : null),
@@ -93,8 +100,13 @@ export function PlayerPage() {
   const target = useMemo(() => {
     if (routeType === "movie") return { kind: "movie" as const, tmdbId: routeId };
     const season =
-      Number.isFinite(seasonParam) && seasonParam >= 0 ? seasonParam : showResume?.season ?? 1;
-    const episode = Number.isFinite(episodeParam) && episodeParam > 0 ? episodeParam : showResume?.episode ?? 1;
+      seasonParam !== null && Number.isFinite(seasonParam) && seasonParam >= 0
+        ? seasonParam
+        : showResume?.season ?? 1;
+    const episode =
+      episodeParam !== null && Number.isFinite(episodeParam) && episodeParam > 0
+        ? episodeParam
+        : showResume?.episode ?? 1;
     return { kind: "show" as const, tmdbId: routeId, season, episode };
   }, [routeType, routeId, seasonParam, episodeParam, showResume]);
 
