@@ -1,136 +1,101 @@
 # Cynora
 
-A Netflix-style desktop streaming app for macOS and Windows, running on a local
-[Elementum](https://github.com/elgatito/elementum) engine. Wave 1 ships the
-spine: Electron + React + TypeScript shell, the engine sidecar manager, a typed
-client for the engine's JSON API, and a live catalog + search UI.
+**Cynora** is a desktop app for watching films and series on your Mac or Windows PC.
+It looks and feels like the streaming services you already know: a dark, clean
+home screen, poster rails, trailers, profiles for everyone in the house. Under
+the hood it finds real, high-quality sources for whatever you want to watch.
 
-The final product name lives in **one file**: `src/ui/theme/theme.ts`
-(`BRAND.name`). Window title, sidebar wordmark and boot screens all read it.
+No account, no subscription, no data leaves your machine. Everything lives on
+your own computer.
 
-## Quick start
+![Cynora home screen](screenshots/home.png)
 
-```bash
-# 1. Engine binary (once per clone; ~40 MB, gitignored)
-npm run engine:get
+## What it does
 
-# 2. Start the engine standalone on the test port 62220 (foreground)
-npm run engine:dev
+- **A real home screen** — rotating hero with a muted trailer preview, poster
+  rails for trending and popular titles, Continue Watching, and My List.
+- **Search everything** — press `/` anywhere (or the magnifier) and start
+  typing; results appear as you type, films and series together.
+- **Title pages that actually tell you about the film** — backdrop, cast and
+  crew, ratings, seasons and episodes for series, and recommendations.
+- **A proper player** — big seek bar with hover times, volume, fullscreen,
+  keyboard shortcuts, and it remembers where you stopped: quit mid-film, come
+  back tomorrow, and Cynora puts you right back at that minute.
+- **Everyone gets their own profile** — Netflix-style "Who's watching?" with
+  hand-drawn avatars. Watchlists and watching progress stay separate per
+  person.
+- **Genres and Library** — browse by genre (Action, Comedy, Sci-Fi…), filter
+  by kind, and keep a library of films and series you want around.
+- **Pick your color** — 8 accent colors plus any custom color; the whole app
+  (buttons, progress bars, the player) follows.
+- **Launches like a cinema** — a popcorn splash while the engine warms up.
+- **Quiet updates** — Cynora checks for new releases at most once a day and
+  never installs anything without you.
 
-# 3. In a second terminal: app in dev mode, connecting to that engine
-CYNORA_ENGINE_URL=http://127.0.0.1:62220 npm run dev
-```
+![Title page](screenshots/title.png)
+![The player](screenshots/player.png)
 
-Without `CYNORA_ENGINE_URL`, the app spawns its own engine from
-`engine/bin/elementum` (same data dir) and stops it on quit.
+## Download
 
-Production would use Elementum's default port 65220; wave 1 pins **62220** as
-the test port everywhere (`src/engine/EngineManager.ts`, `src/api/client.ts`).
-Installed apps (`npm run dist`) use 65220 so a dev engine and the real app can
-run side by side.
+Every release is tagged on the
+[Releases](https://github.com/agentmkay/cynora/releases) page and ships two
+files:
 
-## Packaging (installed app)
-
-```bash
-npm run build     # typecheck + main/preload + renderer (must be clean)
-npm run dist      # macOS: release/Cynora.dmg + release/mac-arm64/Cynora.app
-npm run dist:win  # Windows: release/Cynora Setup <version>.exe (NSIS)
-```
-
-- The renderer loads from `file://` (production build, `base: "./"`); no dev
-  server is ever needed.
-- The engine binary is bundled inside the app as an extraResource
-  (`Contents/Resources/engine/elementum`) and spawns itself on launch
-  (`EngineManager` spawn mode; `process.resourcesPath` resolution with a dev
-  fallback). No terminal ever appears.
-- Engine data lives in the user data dir (`~/Library/Application
-  Support/Cynora/engine`), never inside the app bundle.
-- First run: `src/main/engineSetup.ts` lets the bundled binary mint its own
-  `settings.json` in a staging dir, then pins `providers_source = 1`
-  ("Search torrents with": Built-in search, since Cynora never has Kodi
-  attached) and `greeting_enabled = false`. If the dance fails, the engine
-  falls back to its own defaults.
-- Engine dialogs outside the player are answered by the app shell
-  (`src/ui/components/ShellUiEvents.tsx`) with the player's auto-answer
-  policy; the first answer wins, so a live player always beats it.
-- Windows from source: see `BUILD-WINDOWS.md` (written for mkay, zero dev
-  experience).
-
-## Scripts
-
-| Script | What it does |
+| File | For |
 | --- | --- |
-| `npm run dev` | Vite (renderer) + Electron, dev mode |
-| `npm run dev:renderer` | Vite only, at `http://127.0.0.1:5173` |
-| `npm run typecheck` | Strict TypeScript across main + renderer |
-| `npm run build` | Typecheck, bundle main/preload with esbuild, build renderer |
-| `npm start` | Run the packaged-file build (`npm run build` first) |
-| `npm run dist` | Package the macOS app + DMG into `release/` (electron-builder) |
-| `npm run dist:win` | Package the Windows installer into `release/` (run on Windows) |
-| `npm run engine:get` | Download the Elementum binary into `engine/bin/` (macOS) |
-| `npm run engine:get:win` | Download the Elementum binary into `engine\bin\` (Windows) |
-| `npm run engine:dev` | Run the engine standalone on the test port |
+| `Cynora-<version>-arm64.dmg` | Mac (Apple Silicon) |
+| `Cynora.Setup.<version>.exe` | Windows 64-bit |
 
-## Environment variables
+### Mac install
 
-| Variable | Effect |
+1. Download the `.dmg`, open it, and drag **Cynora** into *Applications*.
+2. The first time you open it, macOS may say the app "cannot be verified"
+   (it isn't notarized — there is no paid Apple certificate behind it).
+   **Right-click Cynora in Applications and choose Open**, then Open again.
+   After that it launches like any other app.
+3. On some macOS versions the block is firmer: open **System Settings →
+   Privacy & Security** and click **Open Anyway** next to Cynora.
+
+### Windows install
+
+1. Download the `.exe` and run it.
+2. Windows SmartScreen may show "Windows protected your PC" for the same
+   reason. Click **More info**, then **Run anyway**.
+3. Cynora appears in your Start menu like any other program.
+
+The first launch takes a little longer: Cynora prepares its local engine and
+then asks you to create your profile — name and an avatar, and you're in.
+
+## Keyboard shortcuts (in the player)
+
+| Key | Does |
 | --- | --- |
-| `CYNORA_ENGINE_URL` | Connect to a running engine instead of spawning one |
-| `CYNORA_ENGINE_PORT` | Port for the spawned engine (default 62220) |
-| `CYNORA_ENGINE_BIN` | Alternative engine binary path |
-| `CYNORA_ENGINE_DATA` | Alternative engine data dir |
-| `CYNORA_CAPTURE_DIR` | Dev screenshots: capture the UI and quit (see below) |
+| `Space` | Play / pause |
+| `←` / `→` | Skip 10 seconds back / forward |
+| `↑` / `↓` | Volume up / down |
+| `M` | Mute |
+| `F` | Fullscreen |
+| `Esc` | Back to the title page |
 
-Screenshot choreography for verification runs:
+## Troubleshooting
 
-```bash
-CYNORA_CAPTURE_DIR=/tmp/shots CYNORA_CAPTURE_COUNT=2 \
-VITE_DEV_SERVER_URL=http://127.0.0.1:5173 \
-CYNORA_ENGINE_URL=http://127.0.0.1:62220 \
-npx electron .
-```
+- **"Engine offline" at launch** — quit Cynora completely (Cmd+Q / close the
+  window) and open it again; the engine restarts by itself. Still stuck?
+  The Settings page points at the engine data folder; removing it gives you
+  a factory reset (your profiles and My List survive — they live elsewhere).
+- **A title won't play** — sources for some titles are simply unavailable at
+  a given moment. Try again later or pick another source/quality from the
+  title page.
+- **Update check says "up to date" forever?** — the repository is private;
+  releases are public to invited users only. If you were invited, add a
+  GitHub token in Settings → Updates and checks will work.
 
-writes `/tmp/shots/home.png` (poster grid) and `/tmp/shots/search.png`
-(search dropdown with live results), then quits.
+## Releases
 
-## Layout
+Each version is tagged (`v0.3.1`, `v0.3.0`, …) and both the Mac and Windows
+files are attached to its release page. Cynora tells you when a newer one is
+out; you always install it yourself.
 
-```
-src/
-  main/        Electron main process + preload (window, engine lifecycle, IPC)
-  engine/      EngineManager: spawn/connect + /system/info health checks
-  api/         Typed client for the Elementum JSON API
-               types.ts (hand-written vs openapi.snapshot.yaml), client.ts,
-               endpoints.ts; spec snapshot committed for wave 2
-  ui/
-    theme/     THE branding file (name + palette)
-    components/ Sidebar, TopBar, SearchBox, PosterCard, CatalogSection,
-               StatusPill, EngineGate, StubPage
-    pages/     HomePage, LibraryPage, SettingsPage, TitlePage (seam preview)
-  renderer/    Vite entry, stylesheet, asset pipeline
-engine/        engine/bin (gitignored binary), engine/data (settings, db, logs)
-build/         macOS app icon (icon.icns from the approved brand set)
-scripts/       get-engine.sh, dev-engine.sh, build-main.mjs, samples/
-docs/          wave2-seams.md: what is stubbed where
-```
+---
 
-## Engine notes
-
-- The engine is **never modified or rebuilt here** - Cynora only spawns and
-  talks to it. Binary source: `plugin.video.elementum` release zips
-  (`resources/bin/<platform>/elementum`); see `scripts/get-engine.sh`.
-- Full flags: `./engine/bin/elementum -help`. Wave-1 spawn flags mirror what
-  elementum-docker passes (`-configPath -localHost -localPort -profilePath
-  -tempPath -torrentsPath -libraryPath -downloadsPath -logPath`).
-- Engine logs: `engine/data/elementum.log` (+ `elementum-stdout.log` when
-  spawned by the app). API reference while the engine runs:
-  `http://127.0.0.1:62220/api/docs` (Swagger) and `/api/openapi.yaml`.
-- Gotchas live in `docs/wave2-seams.md` and the wave-1 report; the headline
-  ones: ports above 65535 panic (exit code 0), `/watched/*` 409s without a
-  linked tracker, `/movies/{id}/streams` is documented as blocking for up to
-  a minute.
-
-## Wave 2
-
-See `docs/wave2-seams.md` for the exact stub map: player, movie/show detail
-pages, library management, profiles, continue-watching, Windows packaging.
+Developer documentation: [DEVELOPER.md](DEVELOPER.md).
