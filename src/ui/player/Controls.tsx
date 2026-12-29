@@ -174,7 +174,7 @@ export function Controls(props: ControlsProps) {
           <div className="player-time">
             <span className="player-time-now">{formatClock(currentTime)}</span>
             <span className="player-time-sep">/</span>
-            <span className="player-time-total">{duration > 0 ? formatClock(duration) : "—"}</span>
+            <span className="player-time-total">{duration > 0 ? formatClock(duration) : "n/a"}</span>
           </div>
 
           <div className="player-row-spacer" />

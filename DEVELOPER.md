@@ -8,7 +8,7 @@ touch anything. The user-facing README lives at [README.md](README.md).
 - **Electron** (main: `src/main/`, preload bridge: `src/main/preload.ts`)
 - **React 19 + TypeScript (strict)** renderer, built by **Vite**, routed with
   react-router (`HashRouter`)
-- **Elementum engine sidecar** — the real media work (providers, torrents,
+- **Elementum engine sidecar**: the real media work (providers, torrents,
   catalog, resume) lives in a Go daemon we never modify or rebuild; we spawn
   it and talk HTTP. The binary comes from the `plugin.video.elementum`
   release zips (`scripts/get-engine.sh`), ~40 MB per platform, gitignored.
@@ -77,7 +77,7 @@ screenshots/   README screenshots (real app captures)
   main and renderer. The first created profile becomes active immediately;
   deleting down to zero re-gates to onboarding.
 - **Progress** (`progress.ts`, contract in `progressContract.ts`): resume
-  points and watched marks per profile. Watched is *derived* — a session has
+  points and watched marks per profile. Watched is *derived*: a session has
   to reach ~95% (`RESUME_COMPLETE_FRACTION`) or run to the end. The engine's
   own `/watched` endpoints are only used when a tracker is linked
   (tracker-less engines 409); the app-side store compensates.
@@ -95,7 +95,7 @@ notice with a link to the release.
 
 Tag push builds both artifacts in one run: macOS dmg (`npm run dist`) and
 Windows NSIS (`npm run dist:win`), with `get-engine.ps1` fetching the engine
-binary on the runner. Private-repo macOS runners bill 10x the free minutes —
+binary on the runner. Private-repo macOS runners bill 10x the free minutes, so
 one release ≈ 650 multiplier-min of the 2000/mo allowance.
 
 ## Local development
@@ -140,7 +140,7 @@ npm run dist      # macOS: release/Cynora-<ver>-arm64.dmg + mac-arm64/Cynora.app
 npm run dist:win  # Windows (run on Windows): NSIS installer
 ```
 
-**`dist` does not rebuild the main process** — always run `npm run build`
+**`dist` does not rebuild the main process**: always run `npm run build`
 after touching `src/main` or `src/engine`, or the bundle ships stale code.
 
 Packaging notes:
@@ -155,16 +155,16 @@ Packaging notes:
 
 ## Known quirks (upstream, do not "fix" blind)
 
-- **`GET /` panics the engine** (`xbmc/addons.go` upstream) — the app never
+- **`GET /` panics the engine** (`xbmc/addons.go` upstream): the app never
   calls the bare root endpoint.
 - **`/watched/*` 409s without a linked tracker** and tracker-less engines
-  omit watched/resume on episodes — the app-side progress store compensates.
-- **`by_genre` can repeat one title on a page** — `dedupePage()` in
+  omit watched/resume on episodes; the app-side progress store compensates.
+- **`by_genre` can repeat one title on a page**: `dedupePage()` in
   `endpoints.ts` guards every grid.
-- **`file://` + YouTube embeds → Error 153** (no Referer) — `main.ts` names
+- **`file://` + YouTube embeds → Error 153** (no Referer): `main.ts` names
   the app as embedder on bare embed-frame requests; the player's own
   requests carry their referrer and are left untouched.
-- **`/subtitles` is not part of the JSON API** — Elementum has an
+- **`/subtitles` is not part of the JSON API**: Elementum has an
   OpenSubtitles client inside, but it is reachable only through Kodi addon
   actions (the bare `/subtitles` route executes them and answers an empty
   200; results go to the engine's internal player, never as API data) and
@@ -173,7 +173,7 @@ Packaging notes:
   subtitles ever ship here, they need either an upstream JSON-API route or
   a client-side SRT/VTT fetcher + `addTextTrack`.
 - **Ports above 65535** make the engine accept the flag and then panic
-  (exit 0) — always validate before pass-through.
+  (exit 0), always validate before pass-through.
 - **`POST /playback` is one session at a time**; a new POST stops the old
   one. `choosing_file` answers with a *new* session id the client must
   adopt (`usePlayback.ts` handles this).

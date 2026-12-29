@@ -114,8 +114,8 @@ function useGenrePage(kind: MediaKind, genre: number | null, page: number): Genr
 
   useEffect(() => {
     const controller = new AbortController();
-    // Every query change (kind, genre, page) shows a fresh skeleton — a stale
-    // grid from the previous query must never linger underneath.
+    // Every query change (kind, genre, page) shows a fresh skeleton (a stale
+    // grid from the previous query must never linger underneath).
     setItems(null);
     setTotalPages(0);
     setTotalResults(null);
@@ -308,7 +308,7 @@ function GridState({
       <div className="empty">
         <h2 className="empty-title">Nothing on this page</h2>
         <p className="empty-copy">
-          The catalogue ran out past the last page — step back and keep browsing.
+          The catalogue ran out past the last page. Step back and keep browsing.
         </p>
         {page > 1 ? (
           <button type="button" className="btn-ghost" onClick={() => onGoTo(1)}>

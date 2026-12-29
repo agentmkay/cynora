@@ -1,10 +1,10 @@
 // Popcorn splash: the app's loading visual. A striped popcorn box shaking
-// while kernels pop out of it with a snappy, staggered pop — steam curls
+// while kernels pop out of it with a snappy, staggered pop. Steam curls
 // above, an accent-tinted glow breathing below. Pure inline SVG + CSS
 // keyframes (see .splash-* and @keyframes splash-* in index.css), no images,
 // no video. Variants:
-//   full   — gate screens (app launch, engine start, first-run setup)
-//   inline — small row used inside sections while a long fetch runs (>300ms)
+//   full:   gate screens (app launch, engine start, first-run setup)
+//   inline: small row used inside sections while a long fetch runs (>300ms)
 
 export function Splash({
   label,

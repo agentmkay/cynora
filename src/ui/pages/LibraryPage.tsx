@@ -319,7 +319,7 @@ function EngineTab({
         <div className="empty">
           <h2 className="empty-title">No {genreName.toLowerCase()} {tab === "movies" ? "films" : "series"} here</h2>
           <p className="empty-copy">
-            Nothing in the engine&rsquo;s library matches {genreName} — another genre may have
+            Nothing in the engine&rsquo;s library matches {genreName}. Another genre may have
             more.
           </p>
           <p className="empty-note">Titles you&rsquo;ve saved live on the Watchlist tab.</p>
@@ -330,7 +330,7 @@ function EngineTab({
       <div className="empty">
         <h2 className="empty-title">Your film library is empty</h2>
         <p className="empty-copy">
-          Films land here once they&rsquo;re in the engine&rsquo;s library — grab something and
+          Films land here once they&rsquo;re in the engine&rsquo;s library, so grab something and
           it&rsquo;ll show up.
         </p>
         <p className="empty-note">Titles you&rsquo;ve saved live on the Watchlist tab.</p>
@@ -339,7 +339,7 @@ function EngineTab({
       <div className="empty">
         <h2 className="empty-title">No series here yet</h2>
         <p className="empty-copy">
-          Series land here once they&rsquo;re in the engine&rsquo;s library — grab something and
+          Series land here once they&rsquo;re in the engine&rsquo;s library, so grab something and
           it&rsquo;ll show up.
         </p>
         <p className="empty-note">Titles you&rsquo;ve saved live on the Watchlist tab.</p>

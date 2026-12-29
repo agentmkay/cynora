@@ -1,4 +1,4 @@
-// /player/:type/:id — full-screen player.
+// /player/:type/:id renders the full-screen player.
 //
 // Flow: resolve the target (shows: ?s=&e= query, else the show's newest resume
 // point, else S1:E1) -> usePlayback opens the session and surfaces the signed

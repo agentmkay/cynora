@@ -10,8 +10,8 @@ const DEBOUNCE_MS = 250;
 const MAX_RESULTS = 8;
 const MIN_QUERY_LENGTH = 2;
 
-/** Top-right search: a collapsed icon that expands Netflix-style, focused
- * with "/" from anywhere outside the player and text fields. */
+/** Top-right search: a collapsed icon that expands into a search field,
+ * focused with "/" from anywhere outside the player and text fields. */
 export function SearchBox() {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);

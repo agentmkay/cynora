@@ -2,7 +2,7 @@ name: Release
 
 # Builds the release artifacts for a version tag and attaches them to a
 # GitHub Release named after the tag. Two parallel jobs: a macOS arm64 DMG
-# and a Windows x64 NSIS installer. GitHub Free minutes only — no paid
+# and a Windows x64 NSIS installer. GitHub Free minutes only: no paid
 # actions, no self-hosted runners.
 
 on:

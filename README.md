@@ -1,9 +1,9 @@
 # Cynora
 
-**Cynora** is a desktop app for watching films and series on your Mac or Windows PC.
-It looks and feels like the streaming services you already know: a dark, clean
-home screen, poster rails, trailers, profiles for everyone in the house. Under
-the hood it finds real, high-quality sources for whatever you want to watch.
+**Cynora** is a clean, cinematic desktop streaming app for macOS and Windows,
+running on a local Elementum engine. It has a dark, polished home screen with
+poster rails, trailers, and profiles for everyone in the house. Under the hood
+it finds real, high-quality sources for whatever you want to watch.
 
 No account, no subscription, no data leaves your machine. Everything lives on
 your own computer.
@@ -12,24 +12,24 @@ your own computer.
 
 ## What it does
 
-- **A real home screen** — rotating hero with a muted trailer preview, poster
+- **A real home screen**: rotating hero with a muted trailer preview, poster
   rails for trending and popular titles, Continue Watching, and My List.
-- **Search everything** — press `/` anywhere (or the magnifier) and start
+- **Search everything**: press `/` anywhere (or the magnifier) and start
   typing; results appear as you type, films and series together.
-- **Title pages that actually tell you about the film** — backdrop, cast and
+- **Title pages that actually tell you about the film**: backdrop, cast and
   crew, ratings, seasons and episodes for series, and recommendations.
-- **A proper player** — big seek bar with hover times, volume, fullscreen,
+- **A proper player**: big seek bar with hover times, volume, fullscreen,
   keyboard shortcuts, and it remembers where you stopped: quit mid-film, come
   back tomorrow, and Cynora puts you right back at that minute.
-- **Everyone gets their own profile** — Netflix-style "Who's watching?" with
+- **Everyone gets their own profile**: a "Who's watching?" screen with
   hand-drawn avatars. Watchlists and watching progress stay separate per
   person.
-- **Genres and Library** — browse by genre (Action, Comedy, Sci-Fi…), filter
+- **Genres and Library**: browse by genre (Action, Comedy, Sci-Fi…), filter
   by kind, and keep a library of films and series you want around.
-- **Pick your color** — 8 accent colors plus any custom color; the whole app
+- **Pick your color**: 8 accent colors plus any custom color; the whole app
   (buttons, progress bars, the player) follows.
-- **Launches like a cinema** — a popcorn splash while the engine warms up.
-- **Quiet updates** — Cynora checks for new releases at most once a day and
+- **Launches like a cinema**: a popcorn splash while the engine warms up.
+- **Quiet updates**: Cynora checks for new releases at most once a day and
   never installs anything without you.
 
 ![Title page](screenshots/title.png)
@@ -50,7 +50,7 @@ files:
 
 1. Download the `.dmg`, open it, and drag **Cynora** into *Applications*.
 2. The first time you open it, macOS may say the app "cannot be verified"
-   (it isn't notarized — there is no paid Apple certificate behind it).
+   (it isn't notarized; there is no paid Apple certificate behind it).
    **Right-click Cynora in Applications and choose Open**, then Open again.
    After that it launches like any other app.
 3. On some macOS versions the block is firmer: open **System Settings →
@@ -64,7 +64,7 @@ files:
 3. Cynora appears in your Start menu like any other program.
 
 The first launch takes a little longer: Cynora prepares its local engine and
-then asks you to create your profile — name and an avatar, and you're in.
+then asks you to create your profile, a name and an avatar, and you're in.
 
 ## Keyboard shortcuts (in the player)
 
@@ -79,14 +79,14 @@ then asks you to create your profile — name and an avatar, and you're in.
 
 ## Troubleshooting
 
-- **"Engine offline" at launch** — quit Cynora completely (Cmd+Q / close the
+- **"Engine offline" at launch**: quit Cynora completely (Cmd+Q / close the
   window) and open it again; the engine restarts by itself. Still stuck?
   The Settings page points at the engine data folder; removing it gives you
-  a factory reset (your profiles and My List survive — they live elsewhere).
-- **A title won't play** — sources for some titles are simply unavailable at
+  a factory reset (your profiles and My List survive; they live elsewhere).
+- **A title won't play**: sources for some titles are simply unavailable at
   a given moment. Try again later or pick another source/quality from the
   title page.
-- **Update check says "up to date" forever?** — the repository is private;
+- **Update check says "up to date" forever?**: the repository is private;
   releases are public to invited users only. If you were invited, add a
   GitHub token in Settings → Updates and checks will work.
 

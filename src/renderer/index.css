@@ -102,7 +102,7 @@ body {
   z-index: 30;
 }
 
-/* macOS: the rail's top band is the window-controls zone — the traffic lights
+/* macOS: the rail's top band is the window-controls zone: the traffic lights
  * (centered in the 72px rail, on the 60px top-bar line) own it on their own;
  * navigation starts below the top-bar line like the rest of the content. */
 .platform-darwin .sidebar {
@@ -309,8 +309,8 @@ body {
 
 .searchbox-panel {
   /* Portaled to body (SearchBox): anchored via inline top/right from the
-   * field's rect. Fixed + a solid z-index keeps it above every page layer —
-   * inside the top bar its z-index is trapped by the bar's backdrop-filter
+   * field's rect. Fixed + a solid z-index keeps it above every page layer
+   * (inside the top bar its z-index is trapped by the bar's backdrop-filter
    * stacking context and the hero paints over it. */
   position: fixed;
   width: 380px;

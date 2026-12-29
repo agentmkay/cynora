@@ -4,7 +4,7 @@
 //
 // The release repo is PRIVATE: unauthenticated API calls return 404, and an
 // expired or scoped-wrong token gets 401/403. Every failure mode resolves to
-// "no update" instead of throwing — the check must never break the app, on or
+// "no update" instead of throwing: the check must never break the app, on or
 // offline.
 
 export const UPDATE_REPO = "agentmkay/cynora";

@@ -1,7 +1,7 @@
 // Typed local-profile store for the renderer.
 //
-// Profiles are phase-1 local accounts (like Netflix profiles, on-device):
-// each owns its own watchlist and resume points. The snapshot lives in
+// Profiles are phase-1 local accounts (on-device, like the profiles in the
+// big streaming apps): each owns its own watchlist and resume points. The
 // Electron userData via IPC; in a plain-browser preview it falls back to
 // localStorage so the same code runs without the Electron bridge.
 //

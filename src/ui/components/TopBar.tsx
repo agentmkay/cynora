@@ -4,7 +4,7 @@ import { useDeveloperMode } from "../../store/appSettings";
 import type { EngineStatus } from "../../engine/EngineManager";
 
 /** Top bar: drag spacer on the left, search (and the dev-only engine pill) on
- * the right. Search lives here now — Netflix style, expanded by "/". */
+ * the right. Search lives here now, expanded by "/". */
 export function TopBar({ engine }: { engine: EngineStatus }) {
   const developerMode = useDeveloperMode();
   return (

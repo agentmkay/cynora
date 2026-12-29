@@ -1,7 +1,7 @@
 // "My List" rail on home: the active profile's watchlist, newest saves
 // first, rendered with the same PosterCard language as every other rail
 // (click opens the title page, hover + doubles as remove). Hidden entirely
-// while empty — a fresh profile gets hero + catalog rails without a dead
+// while empty (a fresh profile gets hero + catalog rails without a dead
 // placeholder row; the Library > Watchlist tab carries the "nothing saved
 // yet" empty state.
 

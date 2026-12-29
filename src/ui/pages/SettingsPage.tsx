@@ -255,12 +255,12 @@ function UpdatesPanel() {
   let name: string;
   let sub: string;
   if (status.state === "available" && status.releaseUrl) {
-    name = "Update available — grab it from the releases page";
+    name = "Update available: grab it from the releases page";
     sub = `Version ${status.latestVersion} is out (this install: ${status.currentVersion}).`;
   } else if (status.state === "unavailable" && status.reason === "blocked") {
     name = "Update check unavailable";
     sub = status.tokenPresent
-      ? "The saved GitHub token was rejected — paste a fresh one below."
+      ? "The saved GitHub token was rejected. Paste a fresh one below."
       : `The release repo is private, so update checks need a GitHub token with read access to ${UPDATE_REPO}. Paste one below; without one ${BRAND.name} stays silent.`;
   } else if (status.state === "unavailable") {
     name = "Couldn't check for updates";
@@ -416,7 +416,7 @@ function DeveloperPanel({ engine }: { engine: EngineStatus }) {
         <div className="dev-details">
           <dl className="deflist">
             <dt>App version</dt>
-            <dd>{devInfo?.appVersion ?? "—"}</dd>
+            <dd>{devInfo?.appVersion ?? "unknown"}</dd>
             <dt>Engine version</dt>
             <dd>{info?.version ?? engine.version ?? "unknown"}</dd>
             <dt>Origin</dt>
@@ -424,7 +424,7 @@ function DeveloperPanel({ engine }: { engine: EngineStatus }) {
               <code>{engine.origin ?? "unknown"}</code>
             </dd>
             <dt>Port</dt>
-            <dd>{devInfo?.port ?? (engine.mode === "connect" ? "external" : "—")}</dd>
+            <dd>{devInfo?.port ?? (engine.mode === "connect" ? "external" : "unknown")}</dd>
             <dt>Mode</dt>
             <dd>{engine.mode ?? "unknown"}</dd>
             <dt>Binary</dt>

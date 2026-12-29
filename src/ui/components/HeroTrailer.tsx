@@ -1,5 +1,5 @@
-// Netflix-style hero trailer: a muted, looping YouTube embed layered between
-// the hero backdrop and its scrim, fading in only once the embed has actually
+// Hero trailer: a muted, looping YouTube embed layered between the hero
+// backdrop and its scrim, fading in only once the embed has actually
 // loaded, so a slow engine or a dead video simply leaves the static hero.
 //
 // Deliberately no YouTube IFrame API: everything flows through the embed URL,

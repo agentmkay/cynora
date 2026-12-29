@@ -28,7 +28,7 @@ export function formatRate(bytesPerSecond: number): string | null {
   return mib >= 1 ? `${mib.toFixed(1)} MB/s` : `${Math.max(1, Math.round(bytesPerSecond / 1024))} KB/s`;
 }
 
-/** "1080p Blu-Ray · H.264" — the label stored with resume points. */
+/** "1080p Blu-Ray · H.264", the label stored with resume points. */
 export function streamLabel(stream: Stream): string {
   return [stream.resolution, stream.rip, stream.codec].filter(Boolean).join(" ") || stream.name;
 }

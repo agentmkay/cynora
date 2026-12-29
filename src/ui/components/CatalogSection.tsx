@@ -37,7 +37,7 @@ export function CatalogSection({ title, state }: { title: string; state: Catalog
           </button>
         </div>
       ) : (state.items?.length ?? 0) === 0 ? (
-        <div className="section-empty">Nothing here right now — check back soon.</div>
+        <div className="section-empty">Nothing here right now. Check back soon.</div>
       ) : (
         <ScrollRow ariaLabel={title}>
           {state.items?.map((item) => (
