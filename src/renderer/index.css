@@ -18,7 +18,7 @@
   --accent-rgb: 224, 166, 61;
   --ok: #3fc380;
   --danger: #ff6f61;
-  --rail: 68px;
+  --rail: 72px;
   --topbar-h: 60px;
   --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.45);
   --shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.55);
@@ -103,33 +103,10 @@ body {
 }
 
 /* macOS: the rail's top band is the window-controls zone — the traffic lights
- * (12px buttons centered on the 60px top-bar line) own it, and the brand mark
- * starts below the top-bar line like the rest of the sidebar content. */
+ * (centered in the 72px rail, on the 60px top-bar line) own it on their own;
+ * navigation starts below the top-bar line like the rest of the content. */
 .platform-darwin .sidebar {
-  padding-top: 68px;
-}
-
-/* Brand mark: image when a logo has been dropped in, wordmark otherwise. */
-.brand-mark-text {
-  display: flex;
-  align-items: baseline;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin-bottom: 18px;
-  white-space: nowrap;
-}
-
-.brand-mark-img {
-  height: 30px;
-  max-width: calc(var(--rail) - 16px);
-  object-fit: contain;
-  margin-bottom: 18px;
-}
-
-.brand-dot {
-  color: var(--accent);
+  padding-top: 64px;
 }
 
 .side-nav {
@@ -2380,7 +2357,11 @@ code {
   margin-top: 20px;
 }
 
-/* ---- wave 3: splash (popcorn) ------------------------------------------------ */
+/* ---- splash (popcorn) ----------------------------------------------------------
+ * The launch animation: striped box shaking, kernels popping on snappy,
+ * uneven arcs, steam curling up, an accent-tinted glow breathing below.
+ * Everything is transform/opacity CSS so it stays jank-free; the accent
+ * tint follows the theme picker via --accent-rgb. */
 
 .splash {
   display: flex;
@@ -2408,75 +2389,184 @@ code {
   flex: none;
 }
 
+/* Hand-off: when the engine answers, the full splash stays on top of the app
+ * for a beat and fades away instead of hard-cutting into home. */
+.splash-leave {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  animation: splash-leave 0.56s ease forwards;
+}
+
+.splash-leave .splash-art {
+  animation: splash-leave-lift 0.56s ease forwards;
+}
+
+@keyframes splash-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes splash-leave-lift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.045);
+  }
+}
+
 .splash-glow {
-  fill: rgba(255, 255, 255, 0.07);
-  animation: splash-glow 2.4s ease-in-out infinite alternate;
+  fill: rgba(255, 255, 255, 0.09);
+  animation: splash-glow 2.1s ease-in-out infinite alternate;
+}
+
+.splash-glow-accent {
+  fill: rgba(var(--accent-rgb), 0.1);
+  animation: splash-glow-accent 2.7s ease-in-out infinite alternate;
 }
 
 @keyframes splash-glow {
   from {
-    opacity: 0.45;
+    opacity: 0.4;
+    transform: scale(0.92);
   }
   to {
     opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes splash-glow-accent {
+  from {
+    opacity: 0.5;
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: scale(0.97);
   }
 }
 
 .splash-box {
   transform-box: fill-box;
   transform-origin: 50% 94%;
-  animation: splash-shake 0.5s ease-in-out infinite alternate;
+  animation: splash-shake 0.44s ease-in-out infinite alternate;
 }
 
 @keyframes splash-shake {
   from {
-    transform: rotate(-3.5deg) translateY(0.6px);
+    transform: rotate(-3.2deg) translateY(0.6px) scale(1, 0.995);
   }
   to {
-    transform: rotate(3.5deg) translateY(-0.6px);
+    transform: rotate(3.2deg) translateY(-0.8px) scale(1, 1.005);
   }
 }
 
 .splash-puff {
   transform-box: fill-box;
-  transform-origin: center;
-  animation: splash-bob 1.1s ease-in-out infinite alternate;
+  transform-origin: 50% 100%;
+  animation: splash-bob 1.05s ease-in-out infinite alternate;
 }
 
 @keyframes splash-bob {
   from {
-    transform: translateY(1.6px);
+    transform: translateY(1.4px) scale(1);
   }
   to {
-    transform: translateY(-1.6px);
+    transform: translateY(-1.8px) scale(1.015);
   }
 }
 
+/* Steam: thin curls that rise off the box mouth and dissolve. */
+.splash-wisp {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.34);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: splash-steam 2.8s ease-in-out infinite;
+}
+
+.wisp-a {
+  animation-delay: 0.2s;
+}
+
+.wisp-b {
+  animation-delay: 1.15s;
+  stroke-width: 1.9;
+}
+
+.wisp-c {
+  animation-delay: 1.9s;
+  stroke-width: 2;
+}
+
+@keyframes splash-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(3px) scaleY(0.85);
+  }
+  30% {
+    opacity: 0.75;
+  }
+  70% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-9px) scaleY(1.12);
+  }
+}
+
+/* Kernels: launch with a snap (fast overshoot out of the box), drift along a
+ * lazy arc, then fall back in. Delays/durations stay uneven on purpose so the
+ * pops land like real popcorn, not a metronome. */
 .splash-kernel {
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  animation: splash-pop var(--kd, 1.8s) ease-out var(--kdelay, 0s) infinite;
+  animation: splash-pop var(--kd, 1.8s) linear var(--kdelay, 0s) infinite;
 }
 
 @keyframes splash-pop {
   0% {
-    transform: translate(0, 0) scale(0.2);
+    transform: translate(0, 0) scale(0.15) rotate(0deg);
     opacity: 0;
   }
-  10% {
+  7% {
     opacity: 1;
   }
-  55% {
-    transform: translate(var(--kx, 0px), var(--ky, -40px)) scale(1);
+  16% {
+    transform: translate(calc(var(--kx, 0px) * 0.2), calc(var(--ky, -40px) * 0.52))
+      scale(1.3) rotate(calc(var(--krot, 0deg) * 0.25));
+  }
+  46% {
+    transform: translate(calc(var(--kx, 0px) * 0.72), calc(var(--ky, -40px) * 1.04))
+      scale(1) rotate(calc(var(--krot, 0deg) * 0.7));
     opacity: 1;
   }
-  82% {
-    transform: translate(calc(var(--kx, 0px) * 1.3), calc(var(--ky, -40px) * 0.5)) scale(0.85);
+  64% {
+    transform: translate(calc(var(--kx, 0px) * 1.04), calc(var(--ky, -40px) * 0.68))
+      scale(0.92) rotate(calc(var(--krot, 0deg) * 1.1));
+  }
+  86% {
+    transform: translate(calc(var(--kx, 0px) * 1.22), calc(var(--ky, -40px) * 0.18))
+      scale(0.74) rotate(calc(var(--krot, 0deg) * 1.45));
     opacity: 0.9;
   }
   100% {
-    transform: translate(calc(var(--kx, 0px) * 1.5), calc(var(--ky, -40px) * 0.08)) scale(0.5);
+    transform: translate(calc(var(--kx, 0px) * 1.34), calc(var(--ky, -40px) * 0.02))
+      scale(0.52) rotate(var(--krot, 0deg));
     opacity: 0;
   }
 }

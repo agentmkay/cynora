@@ -17,7 +17,7 @@ export function StatusPill({ engine }: { engine: EngineStatus }) {
     engine.state === "ready"
       ? `engine v${engine.version ?? "??"}${port ? ` · :${port}` : ""}`
       : engine.state === "starting"
-        ? "engine starting"
+        ? "Starting Cynora…"
         : "engine offline";
   return (
     <div className={`status-pill${stateClass}`} title={engine.origin ?? undefined}>

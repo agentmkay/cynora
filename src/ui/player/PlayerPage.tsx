@@ -25,8 +25,8 @@ import {
 import { useProfiles } from "../../store/profiles";
 import { EngineDialogBox } from "../components/EngineDialogBox";
 import { Splash } from "../components/Splash";
-import { formatClock, formatRate, streamLabel } from "./format";
-import { Controls, type Osd, type OsdIcon } from "./Controls";
+import { formatRate, streamLabel } from "./format";
+import { Controls } from "./Controls";
 import { usePlayback, type PlayerTarget } from "./usePlayback";
 import { useSlow } from "../useSlow";
 import { useUiEvents } from "./useUiEvents";
@@ -315,16 +315,30 @@ export function PlayerPage() {
     }
   }, [volume, muted]);
 
-  // --- OSD ----------------------------------------------------------------------
-  const osdCounter = useRef(0);
-  const osdTimer = useRef<number | undefined>(undefined);
-  const [osd, setOsd] = useState<Osd | null>(null);
-  const showOsd = useCallback((icon: OsdIcon, text: string) => {
-    osdCounter.current += 1;
-    setOsd({ id: osdCounter.current, icon, text });
-    window.clearTimeout(osdTimer.current);
-    osdTimer.current = window.setTimeout(() => setOsd(null), 1_500);
+  // --- controls auto-hide -------------------------------------------------------------
+  // Hotkey feedback lives here: every hotkey action pokes the controls, so
+  // the bar (play state, seek knob, time, volume) shows what happened. No
+  // separate on-screen toast.
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const hideTimer = useRef<number | undefined>(undefined);
+  const pokeControls = useCallback(() => {
+    setControlsVisible(true);
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => {
+      if (playingRefSync(videoRef.current)) setControlsVisible(false);
+    }, 3_000);
   }, []);
+  useEffect(() => {
+    const poke = () => pokeControls();
+    window.addEventListener("pointermove", poke);
+    window.addEventListener("pointerdown", poke);
+    pokeControls();
+    return () => {
+      window.removeEventListener("pointermove", poke);
+      window.removeEventListener("pointerdown", poke);
+      window.clearTimeout(hideTimer.current);
+    };
+  }, [pokeControls]);
 
   // --- fullscreen -----------------------------------------------------------------
   const [fullscreen, setFullscreen] = useState(false);
@@ -342,32 +356,29 @@ export function PlayerPage() {
     if (!video || !video.src) return;
     if (video.paused) {
       void video.play().catch(() => undefined);
-      showOsd("play", "Play");
     } else {
       video.pause();
       saveProgress();
-      showOsd("pause", "Pause");
     }
-  }, [saveProgress, showOsd]);
+    pokeControls();
+  }, [saveProgress, pokeControls]);
 
   const changeVolume = useCallback(
     (delta: number) => {
       setVolume((current) => {
         const next = Math.min(1, Math.max(0, Number((current + delta).toFixed(2))));
         if (next > 0) setMuted(false);
-        showOsd("volume", `Volume ${Math.round(next * 100)}%`);
         return next;
       });
+      pokeControls();
     },
-    [showOsd],
+    [pokeControls],
   );
 
   const toggleMute = useCallback(() => {
-    setMuted((current) => {
-      showOsd(!current ? "mute" : "volume", !current ? "Muted" : "Unmuted");
-      return !current;
-    });
-  }, [showOsd]);
+    setMuted((current) => !current);
+    pokeControls();
+  }, [pokeControls]);
 
   const seekBy = useCallback(
     (delta: number) => {
@@ -377,20 +388,18 @@ export function PlayerPage() {
       const next = Math.min(video.duration, Math.max(0, video.currentTime + delta));
       video.currentTime = next;
       saveProgress();
-      showOsd(delta < 0 ? "rewind" : "forward", `${delta > 0 ? "+" : "−"}${Math.abs(delta)}s · ${formatClock(next)}`);
+      pokeControls();
     },
-    [saveProgress, showOsd],
+    [saveProgress, pokeControls],
   );
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined);
-      showOsd("exit-fullscreen", "Exit fullscreen");
       return;
     }
     void rootRef.current?.requestFullscreen().catch(() => undefined);
-    showOsd("fullscreen", "Fullscreen");
-  }, [showOsd]);
+  }, []);
 
   const goBack = useCallback(() => {
     if (!valid) {
@@ -453,28 +462,6 @@ export function PlayerPage() {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
 
-  // --- controls auto-hide -------------------------------------------------------------
-  const [controlsVisible, setControlsVisible] = useState(true);
-  const hideTimer = useRef<number | undefined>(undefined);
-  const pokeControls = useCallback(() => {
-    setControlsVisible(true);
-    window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => {
-      if (playingRefSync(videoRef.current)) setControlsVisible(false);
-    }, 3_000);
-  }, []);
-  useEffect(() => {
-    const poke = () => pokeControls();
-    window.addEventListener("pointermove", poke);
-    window.addEventListener("pointerdown", poke);
-    pokeControls();
-    return () => {
-      window.removeEventListener("pointermove", poke);
-      window.removeEventListener("pointerdown", poke);
-      window.clearTimeout(hideTimer.current);
-    };
-  }, [pokeControls]);
-
   // --- video event handlers -------------------------------------------------------------
   const onLoadedMetadata = () => {
     const video = videoRef.current;
@@ -485,11 +472,9 @@ export function PlayerPage() {
     const point = resumeRef.current;
     if (point && point.positionSec > 30 && point.positionSec < (video.duration || Number.POSITIVE_INFINITY)) {
       video.currentTime = point.positionSec;
-      showOsd("play", `Resumed at ${formatClock(point.positionSec)}`);
     } else if (engineResumeRef.current > 30 && engineResumeRef.current < (video.duration || Number.POSITIVE_INFINITY)) {
       // No app-side point: trust the engine's stored resume position.
       video.currentTime = engineResumeRef.current;
-      showOsd("play", `Resumed at ${formatClock(engineResumeRef.current)}`);
     }
   };
 
@@ -639,7 +624,6 @@ export function PlayerPage() {
         volume={volume}
         muted={muted}
         fullscreen={fullscreen}
-        osd={osd}
         onTogglePlay={togglePlay}
         onSeek={(seconds) => {
           const video = videoRef.current;

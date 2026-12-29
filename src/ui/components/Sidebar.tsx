@@ -1,6 +1,5 @@
 import { NavLink } from "react-router-dom";
 import { Home, Library, Shapes, Settings, UserRound } from "lucide-react";
-import { BrandMark } from "./BrandMark";
 import { ProfileMenu } from "./ProfileMenu";
 
 const navItems = [
@@ -15,7 +14,6 @@ const navItems = [
 export function Sidebar() {
   return (
     <aside className="sidebar">
-      <BrandMark className="sidebar-brand" />
       <nav className="side-nav" aria-label="Main navigation">
         {navItems.map(({ to, icon: Icon, label, end }) => (
           <NavLink

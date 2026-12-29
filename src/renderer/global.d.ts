@@ -25,7 +25,6 @@ declare global {
         onStatus(callback: (status: UpdateStatus) => void): () => void;
       };
       getAppVersion(): Promise<string>;
-      getBrandLogo(): Promise<string | null>;
       getDevInfo(): Promise<DevInfo>;
     };
   }

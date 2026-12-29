@@ -12,6 +12,20 @@ import iconUrl from "../../renderer/assets/icon-256.png";
 
 export function EngineGate({ children }: { children: (status: EngineStatus) => ReactNode }) {
   const [status, setStatus] = useState<EngineStatus | null>(null);
+  // Hand-off: when the engine first answers, the splash keeps covering the
+  // app for one fade-out beat (.splash-leave) instead of hard-cutting into
+  // home. The overlay renders in the same commit as the app, so there is no
+  // flash of bare content underneath. No artificial delay: the fade starts
+  // the moment the engine is actually ready.
+  const readyNow = status?.state === "ready";
+  const [leaveDone, setLeaveDone] = useState(false);
+  useEffect(() => {
+    if (!readyNow || leaveDone) return;
+    // StrictMode's first run schedules and its cleanup clears; the second
+    // run must schedule again, so no instance ref-guard here.
+    const timer = window.setTimeout(() => setLeaveDone(true), 560);
+    return () => window.clearTimeout(timer);
+  }, [readyNow, leaveDone]);
 
   useEffect(() => {
     const apply = (next: EngineStatus) => {
@@ -78,7 +92,19 @@ export function EngineGate({ children }: { children: (status: EngineStatus) => R
   if (status.state !== "ready") {
     return <OfflinePanel status={status} />;
   }
-  return <>{children(status)}</>;
+  return (
+    <>
+      {children(status)}
+      {readyNow && !leaveDone ? (
+        <div className="splash-leave" aria-hidden>
+          <Splash
+            variant="full"
+            label={status.firstRun === true ? "Setting up Cynora…" : "Starting Cynora…"}
+          />
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 function GateSplash({ origin, firstRun }: { origin: string | null; firstRun: boolean }) {
@@ -86,10 +112,10 @@ function GateSplash({ origin, firstRun }: { origin: string | null; firstRun: boo
   return (
     <Splash
       variant="full"
-      label={firstRun ? "Setting up Cynora…" : "Connecting to the local engine"}
+      label={firstRun ? "Setting up Cynora…" : "Starting Cynora…"}
       sub={
         firstRun
-          ? "First launch: preparing the local engine, this can take a minute"
+          ? "First launch: this can take a minute"
           : developerMode && origin
             ? origin
             : undefined

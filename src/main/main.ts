@@ -78,10 +78,11 @@ function run(): void {
       title: BRAND.name,
       backgroundColor: "#07080a",
       titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-      // Lights centered in the rail's controls band: x 8 clears the rail's
-      // right border (the group spans 8..67 of the 68px rail), y 24 puts the
-      // 12px buttons on the top bar's center line (60px bar, center 30).
-      trafficLightPosition: { x: 8, y: 24 },
+      // Lights centered in the rail's controls band. macOS lays the buttons
+      // out at a 23px pitch (14px buttons, ~59.5px group): x 6 centers that
+      // group in the 72px rail (margins ~6 both sides), y 24 keeps the
+      // buttons on the top bar's center line (60px bar, center 30).
+      trafficLightPosition: { x: 6, y: 24 },
       show: false,
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"),

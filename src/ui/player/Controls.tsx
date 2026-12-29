@@ -1,39 +1,21 @@
 // Player chrome: top gradient (back + title), center play/pause + spinner,
 // bottom control bar (seek with hover tooltip and buffered range, volume,
-// time, fullscreen) and the OSD toast. All state comes in via props; hotkeys
-// and the video element live in PlayerPage.
+// time, fullscreen). All state comes in via props; hotkeys and the video
+// element live in PlayerPage (hotkey feedback = the bar itself, no toast).
 
 import { useRef, useState } from "react";
 import {
   ChevronLeft,
-  FastForward,
   Maximize,
   Minimize,
   Pause,
   Play,
-  Rewind,
   Volume,
   Volume1,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { formatClock } from "./format";
-
-export type OsdIcon =
-  | "play"
-  | "pause"
-  | "volume"
-  | "mute"
-  | "forward"
-  | "rewind"
-  | "fullscreen"
-  | "exit-fullscreen";
-
-export interface Osd {
-  id: number;
-  icon: OsdIcon;
-  text: string;
-}
 
 export interface ControlsProps {
   title: string;
@@ -48,7 +30,6 @@ export interface ControlsProps {
   volume: number;
   muted: boolean;
   fullscreen: boolean;
-  osd: Osd | null;
   onTogglePlay: () => void;
   onSeek: (seconds: number) => void;
   onVolume: (volume: number) => void;
@@ -56,17 +37,6 @@ export interface ControlsProps {
   onToggleFullscreen: () => void;
   onBack: () => void;
 }
-
-const OSD_ICONS: Record<OsdIcon, typeof Play> = {
-  play: Play,
-  pause: Pause,
-  volume: Volume2,
-  mute: VolumeX,
-  forward: FastForward,
-  rewind: Rewind,
-  fullscreen: Maximize,
-  "exit-fullscreen": Minimize,
-};
 
 export function Controls(props: ControlsProps) {
   const {
@@ -81,7 +51,6 @@ export function Controls(props: ControlsProps) {
     volume,
     muted,
     fullscreen,
-    osd,
     onTogglePlay,
     onSeek,
     onVolume,
@@ -106,20 +75,12 @@ export function Controls(props: ControlsProps) {
     return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
   };
 
-  const OsdIcon = osd ? OSD_ICONS[osd.icon] : null;
   // Muted gets the crossed speaker; unmuted zero volume gets the plain
   // speaker so the two states never look the same.
   const VolumeIcon = muted ? VolumeX : volume === 0 ? Volume : volume < 0.5 ? Volume1 : Volume2;
 
   return (
     <div className={`player-ui${visible ? " is-visible" : ""}`}>
-      {osd && OsdIcon ? (
-        <div key={osd.id} className="player-osd" role="status">
-          <OsdIcon size={22} aria-hidden />
-          <span>{osd.text}</span>
-        </div>
-      ) : null}
-
       <header className="player-top">
         <button type="button" className="player-btn player-back" onClick={onBack} aria-label="Back to title">
           <ChevronLeft size={26} aria-hidden />

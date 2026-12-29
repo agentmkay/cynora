@@ -36,7 +36,6 @@ const bridge = {
     },
   },
   getAppVersion: () => ipcRenderer.invoke("cynora:app-version"),
-  getBrandLogo: () => ipcRenderer.invoke("cynora:brand-logo"),
   getDevInfo: () => ipcRenderer.invoke("cynora:dev-info"),
   onCaptureNext: (callback: () => void) => {
     const listener = () => callback();
