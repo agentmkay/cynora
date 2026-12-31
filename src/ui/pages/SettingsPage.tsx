@@ -15,6 +15,8 @@ import { clearProfileWatched, countWatchedMarks } from "../../store/progress";
 import { ACCENT_PRESETS, resolveAccent, isValidHexColor } from "../theme/accents";
 import { BRAND } from "../theme/theme";
 import { captureMode, captureReadyOnce } from "../capture";
+import { QrSvg } from "../remote/QrSvg";
+import type { RemoteStatus } from "../../main/remoteServer";
 
 export function SettingsPage({ engine }: { engine: EngineStatus }) {
   // Screenshot mode: settle the panels before the tour's shot fires.
@@ -28,6 +30,7 @@ export function SettingsPage({ engine }: { engine: EngineStatus }) {
     <div className="settings">
       <CynoraPanel />
       <AppearancePanel />
+      <RemotePanel />
       <UpdatesPanel />
       <DeveloperPanel engine={engine} />
       <AboutPanel />
@@ -182,8 +185,105 @@ function AppearancePanel() {
   );
 }
 
-function UpdatesPanel() {
-  const [status, setStatus] = useState<UpdateStatus | null>(null);
+// Phone pairing: the toggle owns the tiny LAN server. On, it shows the QR
+// and the address; off (or quitting the app) disconnects every phone. The
+// token is minted fresh every time pairing starts.
+function RemotePanel() {
+  const [bridge, setBridge] = useState<NonNullable<NonNullable<Window["cynora"]>["remote"]> | null>(null);
+  const [status, setStatus] = useState<RemoteStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const remote = window.cynora?.remote;
+    if (!remote) return;
+    setBridge(remote);
+    let cancelled = false;
+    void remote
+      .get()
+      .then((initial) => {
+        if (!cancelled) setStatus(initial);
+      })
+      .catch(() => undefined);
+    const unsubscribe = remote.onStatus((next) => {
+      if (!cancelled) setStatus(next);
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
+
+  // Plain-browser preview has no remote bridge: the panel simply hides.
+  if (!bridge) return null;
+
+  const running = status?.running === true;
+  const error = status?.running === false && status.error ? status.error : null;
+  const clients = running ? status?.clients ?? 0 : 0;
+
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      setStatus(await (running ? bridge.stop() : bridge.start()));
+    } catch {
+      // The push channel carries the fresh snapshot regardless.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel">
+      <h2 className="panel-title">Remote</h2>
+      <div className="settings-pref-row">
+        <div className="settings-pref-text">
+          <div className="settings-pref-name">Pair phone</div>
+          <div className="settings-pref-sub">
+            {running
+              ? "Scan the code with your phone camera. The remote lives on your Wi-Fi and nothing leaves it."
+              : "Turn on to show a code your phone can scan. It gets a remote control over your own Wi-Fi; nothing leaves the house."}
+          </div>
+        </div>
+        <button
+          type="button"
+          className={`switch${running ? " on" : ""}`}
+          role="switch"
+          aria-checked={running}
+          aria-label="Pair phone"
+          disabled={busy}
+          onClick={() => void toggle()}
+        >
+          <span className="switch-knob" aria-hidden />
+        </button>
+      </div>
+      {error ? <p className="remote-error">{error}</p> : null}
+      {running && status?.url ? (
+        <div className="remote-pair">
+          <div className="remote-qr">
+            <QrSvg text={status.url} />
+          </div>
+          <div className="remote-pair-text">
+            <div className="settings-pref-name">Point your phone camera here</div>
+            <div className="settings-pref-sub">Or open this address in the phone browser:</div>
+            <code className="remote-url">{status.url}</code>
+            <div className="settings-pref-sub remote-line">
+              {clients === 0
+                ? "No phones connected yet."
+                : clients === 1
+                  ? "1 phone connected."
+                  : `${clients} phones connected.`}
+            </div>
+            <div className="settings-pref-sub remote-line">
+              The pairing code changes every time you turn pairing back on. Pairing off, or quitting{" "}
+              {BRAND.name}, disconnects all phones.
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function UpdatesPanel() {  const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [tokenDraft, setTokenDraft] = useState("");
 

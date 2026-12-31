@@ -35,6 +35,26 @@ const bridge = {
       };
     },
   },
+  remote: {
+    get: () => ipcRenderer.invoke("cynora:remote-get"),
+    start: () => ipcRenderer.invoke("cynora:remote-start"),
+    stop: () => ipcRenderer.invoke("cynora:remote-stop"),
+    sendState: (state: unknown) => ipcRenderer.send("cynora:remote-state", state),
+    onStatus: (callback: (status: unknown) => void) => {
+      const listener = (_event: IpcRendererEvent, status: unknown) => callback(status);
+      ipcRenderer.on("cynora:remote-status", listener);
+      return () => {
+        ipcRenderer.removeListener("cynora:remote-status", listener);
+      };
+    },
+    onCommand: (callback: (command: unknown) => void) => {
+      const listener = (_event: IpcRendererEvent, command: unknown) => callback(command);
+      ipcRenderer.on("cynora:remote-command", listener);
+      return () => {
+        ipcRenderer.removeListener("cynora:remote-command", listener);
+      };
+    },
+  },
   getAppVersion: () => ipcRenderer.invoke("cynora:app-version"),
   getDevInfo: () => ipcRenderer.invoke("cynora:dev-info"),
   onCaptureNext: (callback: () => void) => {

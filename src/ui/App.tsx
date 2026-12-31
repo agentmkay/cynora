@@ -5,6 +5,7 @@ import { CaptureTour } from "./captureTour";
 import { EngineGate } from "./components/EngineGate";
 import { ProfileGate } from "./components/ProfileGate";
 import { ShellUiEvents } from "./components/ShellUiEvents";
+import { RemoteBridge } from "./remote/RemoteBridge";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { TitleCaptureFlow } from "./dev/titleFlow";
@@ -37,6 +38,7 @@ export function App() {
         <ProfilesProvider>
         <CaptureTour />
         <ShellUiEvents />
+        <RemoteBridge />
         <ProfileGate>
           <EngineGate>
             {(engine) => (

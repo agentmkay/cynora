@@ -1,5 +1,7 @@
 import type { EngineStatus } from "../engine/EngineManager";
 import type { UpdateStatus } from "../main/updateChecker";
+import type { RemoteStatus } from "../main/remoteServer";
+import type { RemoteCommand } from "../ui/remote/remoteBus";
 
 declare global {
   interface Window {
@@ -23,6 +25,14 @@ declare global {
         setToken(token: string | null): Promise<UpdateStatus>;
         openReleases(): Promise<void>;
         onStatus(callback: (status: UpdateStatus) => void): () => void;
+      };
+      remote?: {
+        get(): Promise<RemoteStatus>;
+        start(): Promise<RemoteStatus>;
+        stop(): Promise<RemoteStatus>;
+        sendState(state: unknown): void;
+        onStatus(callback: (status: RemoteStatus) => void): () => void;
+        onCommand(callback: (command: RemoteCommand) => void): () => void;
       };
       getAppVersion(): Promise<string>;
       getDevInfo(): Promise<DevInfo>;
