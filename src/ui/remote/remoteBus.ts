@@ -46,3 +46,18 @@ export function currentRemoteState(): RemotePlaybackState | null {
 export function dispatchRemoteCommand(command: RemoteCommand): void {
   handler?.(command);
 }
+
+/** Players call this whenever the picture moves, so phones stay live even
+ * when Chromium throttles background timers on an occluded window. */
+const changeListeners = new Set<() => void>();
+
+export function onRemoteChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+export function notifyRemoteChange(): void {
+  for (const listener of changeListeners) listener();
+}

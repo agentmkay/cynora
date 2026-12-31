@@ -34,7 +34,7 @@ import { Controls } from "./Controls";
 import { usePlayback, type PlayerTarget } from "./usePlayback";
 import { useSlow } from "../useSlow";
 import { useUiEvents } from "./useUiEvents";
-import { setRemoteSource } from "../remote/remoteBus";
+import { setRemoteSource, notifyRemoteChange } from "../remote/remoteBus";
 import type { RemoteCommand, RemotePlaybackState } from "../remote/remoteBus";
 import "./player.css";
 
@@ -612,6 +612,37 @@ export function PlayerPage() {
       handler: (command) => remoteHandlerRef.current(command),
     });
     return () => setRemoteSource(null);
+  }, []);
+
+  // Live mirror for phones: every media event pokes the bus (throttled in
+  // the bridge). Media events keep firing while the window sits behind
+  // others, which background timers do not.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    let last = 0;
+    const poke = () => {
+      const now = Date.now();
+      if (now - last < 200) return;
+      last = now;
+      notifyRemoteChange();
+    };
+    const names = [
+      "timeupdate",
+      "play",
+      "pause",
+      "volumechange",
+      "waiting",
+      "playing",
+      "canplay",
+      "seeked",
+      "ended",
+      "durationchange",
+    ];
+    for (const name of names) video.addEventListener(name, poke);
+    return () => {
+      for (const name of names) video.removeEventListener(name, poke);
+    };
   }, []);
 
   // --- video event handlers -------------------------------------------------------------

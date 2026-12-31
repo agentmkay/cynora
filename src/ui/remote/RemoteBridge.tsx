@@ -10,6 +10,7 @@ import { resolveAccent } from "../theme/accents";
 import {
   currentRemoteState,
   dispatchRemoteCommand,
+  onRemoteChange,
   type RemotePlaybackState,
 } from "./remoteBus";
 
@@ -22,6 +23,7 @@ export function RemoteBridge() {
   const accentRef = useRef(accent);
   accentRef.current = accent;
   const statusRef = useRef<{ running: boolean; clients: number } | null>(null);
+  const lastSentRef = useRef(0);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -36,16 +38,27 @@ export function RemoteBridge() {
       statusRef.current = { running: status.running, clients: status.clients };
       setTick((tick) => tick + 1);
     });
-    // Snapshot rhythm: twice a second while the pairing server is on. The
-    // player page answers through refs, so this never blocks or re-renders.
-    const timer = window.setInterval(() => {
+    const send = () => {
       if (!statusRef.current?.running) return;
       const state = currentRemoteState() ?? idleState();
       window.cynora?.remote?.sendState({ ...state, accent: accentRef.current });
+      lastSentRef.current = Date.now();
+    };
+    // Snapshot rhythm: twice a second as a safety net, plus instant pushes
+    // whenever the player pokes the bus (event driven, survives timer
+    // throttling on an occluded window). Player pokes are throttled here.
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastSentRef.current < 400) return;
+      send();
     }, 500);
+    const offChange = onRemoteChange(() => {
+      if (Date.now() - lastSentRef.current < 250) return;
+      send();
+    });
     return () => {
       offStatus();
       offCommand();
+      offChange();
       window.clearInterval(timer);
     };
   }, []);

@@ -32,8 +32,11 @@ if (!app.requestSingleInstanceLock()) {
 
 function run(): void {
   // Capture tours walk screens on renderer timers; keep the renderer
-  // unthrottled even while the window is not frontmost.
+  // unthrottled even while the window is not frontmost. Background timer
+  // throttling stays off for the same reason: the phone remote's snapshot
+  // rhythm and the trailer previews must survive an occluded window.
   app.commandLine.appendSwitch("disable-renderer-backgrounding");
+  app.commandLine.appendSwitch("disable-background-timer-throttling");
 
   const appRoot = app.getAppPath();
   const engineBinary = resolveEngineBinary(process.env.CYNORA_ENGINE_BIN);
