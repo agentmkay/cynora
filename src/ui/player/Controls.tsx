@@ -6,6 +6,7 @@
 import { useRef, useState } from "react";
 import {
   ChevronLeft,
+  ListVideo,
   Maximize,
   Minimize,
   Pause,
@@ -30,12 +31,16 @@ export interface ControlsProps {
   volume: number;
   muted: boolean;
   fullscreen: boolean;
+  /** True when the playing version's audio cannot decode here. */
+  audioAlert: boolean;
   onTogglePlay: () => void;
   onSeek: (seconds: number) => void;
   onVolume: (volume: number) => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
   onBack: () => void;
+  /** Open/close the versions panel (PlayerPage owns the panel). */
+  onOpenSources: () => void;
 }
 
 export function Controls(props: ControlsProps) {
@@ -51,12 +56,14 @@ export function Controls(props: ControlsProps) {
     volume,
     muted,
     fullscreen,
+    audioAlert,
     onTogglePlay,
     onSeek,
     onVolume,
     onToggleMute,
     onToggleFullscreen,
     onBack,
+    onOpenSources,
   } = props;
 
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
@@ -178,6 +185,17 @@ export function Controls(props: ControlsProps) {
           </div>
 
           <div className="player-row-spacer" />
+
+          <button
+            type="button"
+            className={`player-btn player-sources-btn${audioAlert ? " is-alert" : ""}`}
+            onClick={onOpenSources}
+            aria-label="Versions"
+            title="Versions"
+          >
+            <ListVideo size={22} aria-hidden />
+            <span className="player-sources-label">Versions</span>
+          </button>
 
           <button
             type="button"

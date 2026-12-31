@@ -6,10 +6,13 @@
 // the engine every 20s (keepalive + scrobble) and mirrored into the app-side
 // resume store every 5s -> on exit the session is deleted and a final point
 // saved. Hotkeys: space play/pause, up/down volume +-5%, left/right seek
-// -/+10s, M mute, F fullscreen, Esc back. Every action shows an OSD toast.
+// -/+10s, M mute, F fullscreen, Esc back. Actions poke the control bar; there
+// are no on-screen toasts. An undecodable audio track (AC-3/DTS/E-AC-3) plays
+// silent: an honest banner plus a Versions panel let the user switch releases.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { X } from "lucide-react";
 import { getMovie, getSeason, getShow, reportPlaybackProgress } from "../../api/endpoints";
 import type { Stream } from "../../api/types";
 import {
@@ -25,7 +28,8 @@ import {
 import { useProfiles } from "../../store/profiles";
 import { EngineDialogBox } from "../components/EngineDialogBox";
 import { Splash } from "../components/Splash";
-import { formatRate, streamLabel } from "./format";
+import { formatRate, formatSize, streamLabel } from "./format";
+import { audioCompat } from "./audioCompat";
 import { Controls } from "./Controls";
 import { usePlayback, type PlayerTarget } from "./usePlayback";
 import { useSlow } from "../useSlow";
@@ -74,6 +78,14 @@ function readMuted(): boolean {
     return false;
   }
 }
+
+/** The video element cannot decode AC-3, E-AC-3 or DTS on desktop Chromium,
+ * on any of the platforms Cynora ships to. Name the user's own in the copy. */
+const PLATFORM_LABEL = /Mac/i.test(navigator.userAgent)
+  ? "Mac"
+  : /Win/i.test(navigator.userAgent)
+    ? "Windows"
+    : "this device";
 
 export function PlayerPage() {
   const params = useParams();
@@ -134,11 +146,22 @@ export function PlayerPage() {
   }
   const clientId = clientIdRef.current;
 
-  const { status, retry } = usePlayback(valid ? target : { kind: "movie", tmdbId: 0 }, clientId);
+  const { status, retry, streams, pick } = usePlayback(valid ? target : { kind: "movie", tmdbId: 0 }, clientId);
   const { dialog, answer } = useUiEvents(clientId, {
     enabled: valid,
     hasAppResume: () => resumePoint !== null,
   });
+
+  // --- audio warning + versions panel -----------------------------------------
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const currentStream: Stream | null =
+    status.phase === "session" || status.phase === "ready" ? status.stream : null;
+  const currentAudio = currentStream ? audioCompat(currentStream) : null;
+  const audioWarning = currentAudio?.compat === "incompatible" ? currentAudio.label : null;
+  useEffect(() => {
+    // A fresh title should not inherit the open panel of the previous one.
+    if (status.phase === "starting") setSourcesOpen(false);
+  }, [status.phase]);
 
   // --- refs mirroring the latest state for stable callbacks -------------------
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -589,6 +612,18 @@ export function PlayerPage() {
         </div>
       ) : null}
 
+      {audioWarning ? (
+        <div className="player-audio-note" role="status">
+          <span>
+            This version's audio ({audioWarning}) isn't supported on {PLATFORM_LABEL}, so it plays
+            silent.
+          </span>
+          <button type="button" className="player-audio-note-btn" onClick={() => setSourcesOpen(true)}>
+            Versions
+          </button>
+        </div>
+      ) : null}
+
       {status.phase === "error" || videoError ? (
         <div className="player-error">
           <div className="player-error-title">Playback error</div>
@@ -638,7 +673,69 @@ export function PlayerPage() {
         onToggleMute={toggleMute}
         onToggleFullscreen={toggleFullscreen}
         onBack={goBack}
+        onOpenSources={() => setSourcesOpen((open) => !open)}
+        audioAlert={audioWarning !== null}
       />
+
+      {sourcesOpen ? (
+        <div className="player-sources">
+          <div className="player-sources-head">
+            <div className="player-sources-title">Versions</div>
+            <button
+              type="button"
+              className="player-sources-close"
+              onClick={() => setSourcesOpen(false)}
+              aria-label="Close versions"
+            >
+              <X size={18} aria-hidden />
+            </button>
+          </div>
+          <p className="player-sources-note">
+            Films with playable sound come first. Audio labels come from the engine, or from the
+            release name when it doesn't report one.
+          </p>
+          <div className="player-sources-list">
+            {(streams ?? []).map((stream, index) => {
+              const info = audioCompat(stream);
+              const isCurrent = currentStream?.uri === stream.uri;
+              const meta = [
+                stream.resolution,
+                stream.rip,
+                stream.codec,
+                `${stream.seeds} seeds`,
+                formatSize(stream.size_bytes),
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <button
+                  key={`${stream.info_hash ?? "stream"}-${index}`}
+                  type="button"
+                  className={`player-source-row${isCurrent ? " is-current" : ""}`}
+                  onClick={() => {
+                    pick(index);
+                    setSourcesOpen(false);
+                  }}
+                >
+                  <div className="player-source-name">{stream.name}</div>
+                  <div className="player-source-meta">{meta}</div>
+                  <div className="player-source-tags">
+                    {isCurrent ? <span className="player-source-tag is-now">Now playing</span> : null}
+                    {info.label ? <span className="player-source-tag">{info.label}</span> : null}
+                    {info.compat === "incompatible" ? (
+                      <span className="player-source-tag is-warn">silent on {PLATFORM_LABEL}</span>
+                    ) : null}
+                    {info.compat === "compatible" ? (
+                      <span className="player-source-tag is-ok">plays sound</span>
+                    ) : null}
+                  </div>
+                </button>
+              );
+            })}
+            {!streams ? <div className="player-source-empty">The version list is still loading.</div> : null}
+          </div>
+        </div>
+      ) : null}
 
       {dialog ? (
         <EngineDialogBox event={dialog.event} onAnswer={(body) => answer(dialog.event, body)} />
