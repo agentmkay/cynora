@@ -95,6 +95,8 @@ export interface ProfilesStore {
   /** Player seam write path (until a dedicated progress store registers). */
   resumeUpsert(point: ResumePoint): void;
   resumeRemove(id: string): void;
+  /** Settings > Playback: the per-profile auto-play next episode switch. */
+  setAutoPlayNext(id: string, value: boolean): void;
   /** Clear watch history: drops every resume point of the active profile. */
   resumeClear(): void;
   /** Dev/capture helper: wipe every profile (used by the capture tour reset). */
@@ -157,6 +159,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         createdAt: Date.now(),
         watchlist: Array.isArray(input.watchlist) ? input.watchlist.slice(0, 200) : [],
         resumePoints: Array.isArray(input.resumePoints) ? input.resumePoints.slice(0, 60) : [],
+        autoPlayNext: true,
       };
       mutate((current) => ({
         ...current,
@@ -299,6 +302,18 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     [mutate],
   );
 
+  const setAutoPlayNext = useCallback(
+    (id: string, value: boolean) => {
+      mutate((current) => ({
+        ...current,
+        profiles: current.profiles.map((profile) =>
+          profile.id === id ? { ...profile, autoPlayNext: value } : profile,
+        ),
+      }));
+    },
+    [mutate],
+  );
+
   const resumeClear = useCallback(() => {
     mutate((current) => ({
       ...current,
@@ -329,6 +344,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       watchlistHas,
       resumeUpsert,
       resumeRemove,
+      setAutoPlayNext,
       resumeClear,
       resetAll,
     };
@@ -344,6 +360,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     watchlistHas,
     resumeUpsert,
     resumeRemove,
+    setAutoPlayNext,
     resumeClear,
     resetAll,
   ]);

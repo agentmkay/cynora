@@ -31,6 +31,8 @@ export interface ControlsProps {
   volume: number;
   muted: boolean;
   fullscreen: boolean;
+  /** Current watch speed (0.5x to 2x); the button cycles it. */
+  speed: number;
   /** True when the playing version's audio cannot decode here. */
   audioAlert: boolean;
   onTogglePlay: () => void;
@@ -41,6 +43,8 @@ export interface ControlsProps {
   onBack: () => void;
   /** Open/close the versions panel (PlayerPage owns the panel). */
   onOpenSources: () => void;
+  /** Step the watch speed to the next value (PlayerPage owns the video). */
+  onCycleSpeed: () => void;
 }
 
 export function Controls(props: ControlsProps) {
@@ -56,6 +60,7 @@ export function Controls(props: ControlsProps) {
     volume,
     muted,
     fullscreen,
+    speed,
     audioAlert,
     onTogglePlay,
     onSeek,
@@ -64,6 +69,7 @@ export function Controls(props: ControlsProps) {
     onToggleFullscreen,
     onBack,
     onOpenSources,
+    onCycleSpeed,
   } = props;
 
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
@@ -185,6 +191,16 @@ export function Controls(props: ControlsProps) {
           </div>
 
           <div className="player-row-spacer" />
+
+          <button
+            type="button"
+            className="player-btn player-speed-btn"
+            onClick={onCycleSpeed}
+            aria-label="Watch speed"
+            title="Watch speed"
+          >
+            <span className="player-speed-label">{speed}x</span>
+          </button>
 
           <button
             type="button"

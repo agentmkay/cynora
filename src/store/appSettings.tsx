@@ -21,6 +21,15 @@ import {
 
 const LOCAL_KEY = "cynora.settings.v1";
 
+/** Watch speed steps the player cycles through (and Settings > Playback offers). */
+export const PLAYBACK_RATES = [0.5, 1, 1.25, 1.5, 2] as const;
+
+export type PlaybackRate = (typeof PLAYBACK_RATES)[number];
+
+export function isPlaybackRate(value: unknown): value is PlaybackRate {
+  return typeof value === "number" && (PLAYBACK_RATES as readonly number[]).includes(value);
+}
+
 export interface AppSettings {
   version: 1;
   /** Reveals engine internals, the log viewer and the debug status pill. */
@@ -29,10 +38,18 @@ export interface AppSettings {
   accentId: string;
   /** Hex color used when accentId is "custom". */
   customAccent: string | null;
+  /** Settings > Playback: speed every new playback starts at (1x unless set). */
+  playbackRate: PlaybackRate;
 }
 
 export function defaultSettings(): AppSettings {
-  return { version: 1, developerMode: false, accentId: DEFAULT_ACCENT_ID, customAccent: null };
+  return {
+    version: 1,
+    developerMode: false,
+    accentId: DEFAULT_ACCENT_ID,
+    customAccent: null,
+    playbackRate: 1,
+  };
 }
 
 function parseSettings(value: unknown): AppSettings {
@@ -44,6 +61,7 @@ function parseSettings(value: unknown): AppSettings {
     accentId: typeof v.accentId === "string" && v.accentId ? v.accentId : DEFAULT_ACCENT_ID,
     customAccent:
       typeof v.customAccent === "string" && isValidHexColor(v.customAccent) ? v.customAccent : null,
+    playbackRate: isPlaybackRate(v.playbackRate) ? v.playbackRate : 1,
   };
 }
 

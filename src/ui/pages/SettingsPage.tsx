@@ -9,7 +9,7 @@ import { UPDATE_REPO } from "../../main/updateCheck";
 import { Avatar } from "../components/avatars";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useProfiles } from "../../store/profiles";
-import { useAppSettings } from "../../store/appSettings";
+import { PLAYBACK_RATES, useAppSettings } from "../../store/appSettings";
 import { getRegisteredProgressStore } from "../../store/progressContract";
 import { clearProfileWatched, countWatchedMarks } from "../../store/progress";
 import { ACCENT_PRESETS, resolveAccent, isValidHexColor } from "../theme/accents";
@@ -28,6 +28,7 @@ export function SettingsPage({ engine }: { engine: EngineStatus }) {
     <div className="settings">
       <CynoraPanel />
       <AppearancePanel />
+      <PlaybackPanel />
       <UpdatesPanel />
       <DeveloperPanel engine={engine} />
       <AboutPanel />
@@ -178,6 +179,61 @@ function AppearancePanel() {
       <p className="settings-pref-sub accent-current">
         Current: {active.label} <span className="accent-hex">{active.accent}</span>
       </p>
+    </section>
+  );
+}
+
+function PlaybackPanel() {
+  const { activeProfile, setAutoPlayNext } = useProfiles();
+  const { settings, update } = useAppSettings();
+
+  if (!activeProfile) return null;
+
+  return (
+    <section className="panel">
+      <h2 className="panel-title">Playback</h2>
+      <div className="settings-pref-row">
+        <div className="settings-pref-text">
+          <div className="settings-pref-name">Auto-play next episode</div>
+          <div className="settings-pref-sub">
+            When an episode is about to end, a short countdown offers the next one. Each profile
+            keeps its own switch, so this one belongs to {activeProfile.name}.
+          </div>
+        </div>
+        <button
+          type="button"
+          className={`switch${activeProfile.autoPlayNext ? " on" : ""}`}
+          role="switch"
+          aria-checked={activeProfile.autoPlayNext}
+          aria-label="Auto-play next episode"
+          onClick={() => setAutoPlayNext(activeProfile.id, !activeProfile.autoPlayNext)}
+        >
+          <span className="switch-knob" aria-hidden />
+        </button>
+      </div>
+      <div className="settings-pref-row">
+        <div className="settings-pref-text">
+          <div className="settings-pref-name">Default watch speed</div>
+          <div className="settings-pref-sub">
+            Every new playback starts at this speed. The speed button in the player changes the
+            current video only.
+          </div>
+        </div>
+      </div>
+      <div className="speed-choices" role="radiogroup" aria-label="Default watch speed">
+        {PLAYBACK_RATES.map((rate) => (
+          <button
+            key={rate}
+            type="button"
+            role="radio"
+            aria-checked={settings.playbackRate === rate}
+            className={`speed-choice${settings.playbackRate === rate ? " active" : ""}`}
+            onClick={() => update({ playbackRate: rate })}
+          >
+            {rate}x
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

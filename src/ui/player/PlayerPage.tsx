@@ -9,6 +9,15 @@
 // -/+10s, M mute, F fullscreen, Esc back. Actions poke the control bar; there
 // are no on-screen toasts. An undecodable audio track (AC-3/DTS/E-AC-3) plays
 // silent: an honest banner plus a Versions panel let the user switch releases.
+//
+// Extras: a watch speed button (0.5x to 2x on the media element, session
+// scoped: every new session starts back at the Settings > Playback default),
+// and binge mode (per profile, Settings > Playback): near the end of an
+// episode a small countdown card offers the next one, then opens it by
+// navigating within this route (the component stays mounted, the session
+// swaps under it). The countdown holds while the versions panel, an engine
+// dialog or a stream error has the floor, and any replay or jump back
+// cancels it.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -26,6 +35,7 @@ import {
   type ResumePoint,
 } from "../../store/progress";
 import { useProfiles } from "../../store/profiles";
+import { PLAYBACK_RATES, useAppSettings, type PlaybackRate } from "../../store/appSettings";
 import { EngineDialogBox } from "../components/EngineDialogBox";
 import { Splash } from "../components/Splash";
 import { formatRate, formatSize, streamLabel } from "./format";
@@ -55,10 +65,20 @@ interface PlayerMeta {
   poster: string | null;
 }
 
+/** The next episode binge mode would open: same show, in season or across. */
+interface BingeNext {
+  season: number;
+  episode: number;
+  /** Episode name when the engine listed it, else null. */
+  name: string | null;
+}
+
 const VOLUME_KEY = "cynora.player.volume";
 const MUTED_KEY = "cynora.player.muted";
 const SEEK_STEP = 10;
 const VOLUME_STEP = 0.05;
+/** Seconds the next-episode countdown runs before it opens the episode. */
+const BINGE_COUNTDOWN_S = 8;
 
 function readVolume(): number {
   try {
@@ -92,6 +112,7 @@ export function PlayerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { activeProfile } = useProfiles();
+  const { settings } = useAppSettings();
 
   const routeType = params.type === "show" ? "show" : params.type === "movie" ? "movie" : null;
   const routeId = Number(params.id);
@@ -188,6 +209,7 @@ export function PlayerPage() {
     if (!valid) return;
     const controller = new AbortController();
     let cancelled = false;
+    setBingeNext(null);
     if (routeType === "movie") {
       void getMovie(routeId, { signal: controller.signal })
         .then((details) => {
@@ -205,19 +227,47 @@ export function PlayerPage() {
           // Details are decoration; playback itself does not depend on them.
         });
     } else {
+      // Show target: the memo above always fills season and episode.
+      const seasonNo = target.season ?? 1;
+      const episodeNo = target.episode ?? 1;
       void getShow(routeId, { signal: controller.signal })
         .then(async (details) => {
           if (cancelled) return;
           setMeta({ title: details.title, subtitle: null, poster: details.poster });
           try {
-            const season = await getSeason(routeId, target.season ?? 1, { signal: controller.signal });
+            const season = await getSeason(routeId, seasonNo, { signal: controller.signal });
             if (cancelled) return;
-            const episode = season.episodes.find((entry) => entry.episode_number === target.episode);
+            const episode = season.episodes.find((entry) => entry.episode_number === episodeNo);
             setMeta({
               title: details.title,
-              subtitle: `S${target.season}:E${target.episode}${episode ? ` · ${episode.name}` : ""}`,
+              subtitle: `S${seasonNo}:E${episodeNo}${episode ? ` · ${episode.name}` : ""}`,
               poster: details.poster,
             });
+            // Binge plan: the next episode of the same show, this season
+            // first, else the first episode of the next season. Nothing found
+            // means no countdown: the episode just ends.
+            const next = season.episodes.find((entry) => entry.episode_number === episodeNo + 1);
+            if (next) {
+              setBingeNext({
+                season: seasonNo,
+                episode: next.episode_number,
+                name: next.name || null,
+              });
+              return;
+            }
+            if (season.episodes.length === 0) return;
+            try {
+              const nextSeason = await getSeason(routeId, seasonNo + 1, { signal: controller.signal });
+              if (cancelled) return;
+              const first = nextSeason.episodes[0];
+              setBingeNext(
+                first
+                  ? { season: seasonNo + 1, episode: first.episode_number, name: first.name || null }
+                  : null,
+              );
+            } catch {
+              // The next season is not listed (or does not exist): no binge.
+            }
           } catch {
             // Episode name is decoration; the S:E label is already set.
           }
@@ -239,6 +289,14 @@ export function PlayerPage() {
   const [videoBuffering, setVideoBuffering] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+
+  // --- binge + speed state -----------------------------------------------------
+  // bingeNext: the episode the countdown would open (null for movies, or when
+  // the show has no further episode). bingeCount: seconds left, null when the
+  // countdown is not running. videoEnded: the episode ran to the end.
+  const [bingeNext, setBingeNext] = useState<BingeNext | null>(null);
+  const [bingeCount, setBingeCount] = useState<number | null>(null);
+  const [videoEnded, setVideoEnded] = useState(false);
 
   useEffect(() => {
     streamRef.current = status.phase === "session" || status.phase === "ready" ? status.stream : null;
@@ -363,6 +421,38 @@ export function PlayerPage() {
     };
   }, [pokeControls]);
 
+  // --- watch speed ---------------------------------------------------------------
+  // The control bar cycles 0.5x / 1x / 1.25x / 1.5x / 2x on the media element.
+  // Time, resume points and watched detection all read media time, so they
+  // stay honest at any speed. The cycle is session scoped: every new playback
+  // session (target change) starts back at the persistent default from
+  // Settings > Playback, 1x unless she picked one. defaultPlaybackRate carries
+  // the speed across src swaps and loads.
+  const defaultRate = settings.playbackRate;
+  const defaultRateRef = useRef(defaultRate);
+  defaultRateRef.current = defaultRate;
+  const [speed, setSpeed] = useState<PlaybackRate>(defaultRate);
+  const speedTouchedRef = useRef(false);
+  // Settings arrive async on app start: follow the loaded default until the
+  // speed button is used in this session.
+  useEffect(() => {
+    if (!speedTouchedRef.current) setSpeed(defaultRateRef.current);
+  }, [settings.playbackRate]);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.defaultPlaybackRate = speed;
+    video.playbackRate = speed;
+  }, [speed, status.phase]);
+  const cycleSpeed = useCallback(() => {
+    speedTouchedRef.current = true;
+    setSpeed((current) => {
+      const index = PLAYBACK_RATES.indexOf(current);
+      return PLAYBACK_RATES[(index + 1) % PLAYBACK_RATES.length] ?? 1;
+    });
+    pokeControls();
+  }, [pokeControls]);
+
   // --- fullscreen -----------------------------------------------------------------
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
@@ -485,6 +575,88 @@ export function PlayerPage() {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, []);
 
+  // --- binge: next-episode countdown ------------------------------------------------
+  // Near the end of an episode (inside the last stretch at about 98 percent,
+  // or already ended) a small card counts down 8 seconds and then opens the
+  // next episode of the same show by navigating inside this route: the
+  // component stays mounted and the session swaps under it. The setting lives
+  // on the active profile (Settings > Playback, default on). The countdown
+  // holds while the versions panel, an engine dialog or a stream error has
+  // the floor, and it never touches the hotkey set: the existing keys keep
+  // working, and a replay or a jump back out of the tail cancels it.
+  const bingeActive = routeType === "show" && valid && (activeProfile?.autoPlayNext ?? true);
+  const bingeNextRef = useRef(bingeNext);
+  bingeNextRef.current = bingeNext;
+  const bingeCanceledRef = useRef(false);
+
+  const cancelBinge = useCallback(() => {
+    bingeCanceledRef.current = true;
+    setBingeCount(null);
+  }, []);
+
+  const startNextEpisode = useCallback(() => {
+    const next = bingeNextRef.current;
+    const current = targetRef.current;
+    if (!next || current.kind !== "show") return;
+    setBingeCount(null);
+    navigate(`/player/show/${current.tmdbId}?s=${next.season}&e=${next.episode}`);
+  }, [navigate]);
+
+  // New playback session (target change): countdown, canceled latch and the
+  // ended flag reset, and the speed returns to the persistent default.
+  useEffect(() => {
+    bingeCanceledRef.current = false;
+    speedTouchedRef.current = false;
+    setBingeCount(null);
+    setVideoEnded(false);
+    setSpeed(defaultRateRef.current);
+    resumeAppliedRef.current = false;
+  }, [routeType, routeId, target.season, target.episode]);
+
+  // Trigger: read the video element directly, so a stale position left over
+  // from the previous episode can never fire the countdown while the next one
+  // is still buffering.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const dur = video.duration;
+    // A clear move back out of the tail (a replay, or a jump to an earlier
+    // spot) means the viewer is still with this episode: cancel a running
+    // countdown, or re-arm the offer for the next time the episode ends.
+    if (Number.isFinite(dur) && dur > 0 && video.currentTime < dur * 0.9) {
+      if (bingeCount !== null) cancelBinge();
+      else bingeCanceledRef.current = false;
+      return;
+    }
+    // Already counting: the tick effect owns it from here.
+    if (bingeCount !== null) return;
+    if (bingeCanceledRef.current || !bingeActive || !bingeNext) return;
+    if (status.phase !== "ready" || videoError || sourcesOpen || dialog) return;
+    if (!Number.isFinite(dur) || dur <= 0) return;
+    const rate = Math.max(0.25, video.playbackRate || 1);
+    const remaining = (dur - video.currentTime) / rate;
+    if (video.currentTime >= dur * 0.98 && (remaining <= BINGE_COUNTDOWN_S || videoEnded)) {
+      setBingeCount(BINGE_COUNTDOWN_S);
+    }
+    // currentTime and duration are re-fire triggers only; the element above is
+    // the source of truth.
+  }, [currentTime, duration, playing, videoEnded, bingeNext, bingeActive, bingeCount, videoError, sourcesOpen, dialog, status.phase, cancelBinge]);
+
+  // Tick: one second at a time; holds while something else has the floor.
+  useEffect(() => {
+    if (bingeCount === null) return;
+    if (sourcesOpen || dialog || videoError) return;
+    if (bingeCount <= 0) {
+      if (bingeNextRef.current) startNextEpisode();
+      else cancelBinge();
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setBingeCount((current) => (current === null ? null : current - 1));
+    }, 1000);
+    return () => window.clearTimeout(id);
+  }, [bingeCount, sourcesOpen, dialog, videoError, startNextEpisode, cancelBinge]);
+
   // --- video event handlers -------------------------------------------------------------
   const onLoadedMetadata = () => {
     const video = videoRef.current;
@@ -573,6 +745,7 @@ export function PlayerPage() {
         onPlay={() => {
           playingRef.current = true;
           setPlaying(true);
+          setVideoEnded(false);
           pokeControls();
         }}
         onPause={() => {
@@ -592,6 +765,7 @@ export function PlayerPage() {
         onEnded={() => {
           playingRef.current = false;
           setPlaying(false);
+          setVideoEnded(true);
           setControlsVisible(true);
           // A session that ran to the end is watched; the resume point is not
           // needed any more (keep both stores consistent for this profile).
@@ -621,6 +795,26 @@ export function PlayerPage() {
           <button type="button" className="player-audio-note-btn" onClick={() => setSourcesOpen(true)}>
             Versions
           </button>
+        </div>
+      ) : null}
+
+      {bingeCount !== null && bingeNext ? (
+        <div className="player-binge" role="group" aria-label="Next episode countdown">
+          <div className="player-binge-title">
+            {bingeCount > 0 ? `Next episode in ${bingeCount}s` : "Starting the next episode"}
+          </div>
+          <div className="player-binge-sub">
+            {`S${bingeNext.season}:E${bingeNext.episode}`}
+            {bingeNext.name ? ` · ${bingeNext.name}` : ""}
+          </div>
+          <div className="player-binge-actions">
+            <button type="button" className="player-binge-play" onClick={startNextEpisode}>
+              Play now
+            </button>
+            <button type="button" className="player-binge-cancel" onClick={cancelBinge}>
+              Cancel
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -659,6 +853,7 @@ export function PlayerPage() {
         volume={volume}
         muted={muted}
         fullscreen={fullscreen}
+        speed={speed}
         onTogglePlay={togglePlay}
         onSeek={(seconds) => {
           const video = videoRef.current;
@@ -674,6 +869,7 @@ export function PlayerPage() {
         onToggleFullscreen={toggleFullscreen}
         onBack={goBack}
         onOpenSources={() => setSourcesOpen((open) => !open)}
+        onCycleSpeed={cycleSpeed}
         audioAlert={audioWarning !== null}
       />
 
