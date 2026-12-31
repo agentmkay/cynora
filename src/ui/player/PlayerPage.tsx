@@ -1,4 +1,8 @@
-// /player/:type/:id renders the full-screen player.
+// /player/:type/:id resolves the target and hands it to the shared session
+// store; PlayerSurface (hosted persistently at app level by PlayerHost) plays
+// it. One video element for everything: pop-out is the platform-native
+// picture-in-picture window around that element, so state, sound and progress
+// never fork and browsing the app never touches the decoder.
 //
 // Flow: resolve the target (shows: ?s=&e= query, else the show's newest resume
 // point, else S1:E1) -> usePlayback opens the session and surfaces the signed
@@ -19,8 +23,13 @@
 // dialog or a stream error has the floor, and any replay or jump back
 // cancels it.
 
+// The phone remote mirrors this surface over the LAN (event-driven pushes,
+// commands land on the same actions the hotkeys use), and the Pop out button
+// moves the picture into the platform picture-in-picture window while this
+// app-level surface keeps the one video element alive.
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { getMovie, getSeason, getShow, reportPlaybackProgress } from "../../api/endpoints";
 import type { SeasonSummary, Stream } from "../../api/types";
@@ -43,6 +52,12 @@ import { audioCompat } from "./audioCompat";
 import { Controls } from "./Controls";
 import { usePlayback, type PlayerTarget } from "./usePlayback";
 import { useWatchJournal } from "./useWatchJournal";
+import {
+  closePlayerIfOpen,
+  openPlayerFromRoute,
+  playerUrl,
+  setPoppedOut,
+} from "./playerSession";
 import { useSlow } from "../useSlow";
 import { useUiEvents } from "./useUiEvents";
 import { setRemoteSource, notifyRemoteChange } from "../remote/remoteBus";
@@ -112,55 +127,30 @@ const PLATFORM_LABEL = /Mac/i.test(navigator.userAgent)
     ? "Windows"
     : "this device";
 
-export function PlayerPage() {
-  const params = useParams();
+/** The platform picture-in-picture window (Electron's Chromium ships it on
+ * macOS and Windows). Checked once: the availability does not flip at runtime. */
+const PIP_AVAILABLE =
+  typeof document !== "undefined" &&
+  "pictureInPictureEnabled" in document &&
+  document.pictureInPictureEnabled === true;
+
+interface PlayerSurfaceProps {
+  /** The title the surface holds (already resolved by the player route). */
+  target: PlayerTarget;
+  /** True while the video element renders in the picture-in-picture window. */
+  poppedOut: boolean;
+  /** True when the target was opened with an explicit start from the top. */
+  startFromTop: boolean;
+  /** Bumped when the surface must restart the current target from the top. */
+  startOverNonce: number;
+}
+
+export function PlayerSurface({ target, poppedOut, startFromTop, startOverNonce }: PlayerSurfaceProps) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const { activeProfile } = useProfiles();
   const { settings } = useAppSettings();
 
-  const routeType = params.type === "show" ? "show" : params.type === "movie" ? "movie" : null;
-  const routeId = Number(params.id);
-  const valid = routeType !== null && Number.isFinite(routeId) && routeId > 0;
-
-  const startOver = searchParams.get("start") === "1";
-  // Episode rows link ?season=&episode=; the resume link uses ?s=&e=. Accept
-  // both spellings, and let season 0 (specials) through - but a missing or
-  // empty param must not read as 0 (Number(null) === 0): fall back instead.
-  const seasonParam = parseEpisodeParam(searchParams, "s", "season");
-  const episodeParam = parseEpisodeParam(searchParams, "e", "episode");
-
-  const showResume = useMemo(
-    () => (routeType === "show" && valid ? latestShowResumePoint(routeId, activeProfile?.id) : null),
-    [routeType, routeId, valid, activeProfile?.id],
-  );
-
-  const target = useMemo(() => {
-    if (routeType === "movie") return { kind: "movie" as const, tmdbId: routeId };
-    const season =
-      seasonParam !== null && Number.isFinite(seasonParam) && seasonParam >= 0
-        ? seasonParam
-        : showResume?.season ?? 1;
-    const episode =
-      episodeParam !== null && Number.isFinite(episodeParam) && episodeParam > 0
-        ? episodeParam
-        : showResume?.episode ?? 1;
-    return { kind: "show" as const, tmdbId: routeId, season, episode };
-  }, [routeType, routeId, seasonParam, episodeParam, showResume]);
-
-  const resumePoint: ResumePoint | null = useMemo(() => {
-    if (!valid || startOver) return null;
-    if (routeType === "movie") return getResumePoint({ type: "movie", tmdbId: routeId }, activeProfile?.id);
-    return getResumePoint(
-      {
-        type: "show",
-        tmdbId: routeId,
-        season: target.season,
-        episode: target.episode,
-      },
-      activeProfile?.id,
-    );
-  }, [valid, startOver, routeType, routeId, target.season, target.episode, activeProfile?.id]);
+  const activeProfileId = activeProfile?.id;
 
   const clientIdRef = useRef<string | null>(null);
   if (clientIdRef.current === null) {
@@ -172,9 +162,25 @@ export function PlayerPage() {
   }
   const clientId = clientIdRef.current;
 
-  const { status, retry, streams, pick } = usePlayback(valid ? target : { kind: "movie", tmdbId: 0 }, clientId);
+  // Start from the top on request: a target opened with an explicit
+  // start-from-top never picks up its resume point.
+  const resumePoint: ResumePoint | null = useMemo(() => {
+    if (startFromTop) return null;
+    if (target.kind === "movie") return getResumePoint({ type: "movie", tmdbId: target.tmdbId }, activeProfileId);
+    return getResumePoint(
+      {
+        type: "show",
+        tmdbId: target.tmdbId,
+        season: target.season,
+        episode: target.episode,
+      },
+      activeProfileId,
+    );
+  }, [startFromTop, target.kind, target.tmdbId, target.season, target.episode, activeProfileId]);
+
+  const { status, retry, streams, pick } = usePlayback(target, clientId);
   const { dialog, answer } = useUiEvents(clientId, {
-    enabled: valid,
+    enabled: true,
     hasAppResume: () => resumePoint !== null,
   });
 
@@ -215,13 +221,12 @@ export function PlayerPage() {
   const [showNav, setShowNav] = useState<{ seasons: SeasonSummary[]; episodeCount: number } | null>(null);
 
   useEffect(() => {
-    if (!valid) return;
     const controller = new AbortController();
     let cancelled = false;
     setBingeNext(null);
     setShowNav(null);
-    if (routeType === "movie") {
-      void getMovie(routeId, { signal: controller.signal })
+    if (target.kind === "movie") {
+      void getMovie(target.tmdbId, { signal: controller.signal })
         .then((details) => {
           if (cancelled) return;
           const minutes = details.runtime;
@@ -238,15 +243,14 @@ export function PlayerPage() {
           // Details are decoration; playback itself does not depend on them.
         });
     } else {
-      // Show target: the memo above always fills season and episode.
       const seasonNo = target.season ?? 1;
       const episodeNo = target.episode ?? 1;
-      void getShow(routeId, { signal: controller.signal })
+      void getShow(target.tmdbId, { signal: controller.signal })
         .then(async (details) => {
           if (cancelled) return;
           setMeta({ title: details.title, subtitle: null, poster: details.poster });
           try {
-            const season = await getSeason(routeId, seasonNo, { signal: controller.signal });
+            const season = await getSeason(target.tmdbId, target.season ?? 1, { signal: controller.signal });
             if (cancelled) return;
             const episode = season.episodes.find((entry) => entry.episode_number === episodeNo);
             setMeta({
@@ -273,7 +277,7 @@ export function PlayerPage() {
             }
             if (season.episodes.length === 0) return;
             try {
-              const nextSeason = await getSeason(routeId, seasonNo + 1, { signal: controller.signal });
+              const nextSeason = await getSeason(target.tmdbId, seasonNo + 1, { signal: controller.signal });
               if (cancelled) return;
               const first = nextSeason.episodes[0];
               setBingeNext(
@@ -296,7 +300,7 @@ export function PlayerPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [valid, routeType, routeId, target.season, target.episode]);
+  }, [target.kind, target.tmdbId, target.season, target.episode]);
 
   // Watch-time journal for the stats page: one record per visit holding the
   // seconds the video actually advanced. It reuses the details fetched above,
@@ -344,6 +348,33 @@ export function PlayerPage() {
       video.load();
     }
   }, [status]);
+
+  // The persistent surface serves every target in turn: reset the per-title
+  // video state so each new episode or film gets its own resume handling.
+  const targetKey = useMemo(
+    () =>
+      target.kind === "show"
+        ? `show:${target.tmdbId}:${target.season}:${target.episode}`
+        : `movie:${target.tmdbId}`,
+    [target.kind, target.tmdbId, target.season, target.episode],
+  );
+  useEffect(() => {
+    resumeAppliedRef.current = false;
+    setVideoError(null);
+    setDuration(0);
+    setBufferedEnd(0);
+  }, [targetKey]);
+
+  // A start-over request for the target already playing: rewind the live video.
+  const nonceRef = useRef(startOverNonce);
+  useEffect(() => {
+    if (startOverNonce === nonceRef.current) return;
+    nonceRef.current = startOverNonce;
+    const video = videoRef.current;
+    if (video && video.getAttribute("src")) {
+      video.currentTime = 0;
+    }
+  }, [startOverNonce]);
 
   const saveProgress = useCallback(() => {
     const video = videoRef.current;
@@ -541,13 +572,117 @@ export function PlayerPage() {
   }, []);
 
   const goBack = useCallback(() => {
-    if (!valid) {
-      navigate("/");
-      return;
-    }
+    const current = targetRef.current;
     saveProgress();
-    navigate(`/title/${routeType}/${routeId}`);
-  }, [navigate, valid, saveProgress, routeType, routeId]);
+    navigate(`/title/${current.kind}/${current.tmdbId}`);
+  }, [navigate, saveProgress]);
+
+  // --- pop-out (native picture-in-picture) ---------------------------------------
+  // One video element for everything: the pop-out is the platform window
+  // around THIS element, so playback state, sound and progress never fork.
+  // The popped flag is set before the request so a route change in the same
+  // tick cannot tear the session down; the enter event confirms it.
+  const location = useLocation();
+  const suppressLeaveRef = useRef(false);
+  const poppedRef = useRef(poppedOut);
+  poppedRef.current = poppedOut;
+
+  const restorePlayer = useCallback(() => {
+    setPoppedOut(false);
+    const url = playerUrl(targetRef.current);
+    if (location.pathname + location.search !== url) navigate(url);
+  }, [location.pathname, location.search, navigate]);
+
+  const popOut = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || !PIP_AVAILABLE) return;
+    if (document.pictureInPictureElement === video) return;
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => undefined);
+      }
+      setPoppedOut(true);
+      void video.requestPictureInPicture().catch(() => {
+        // The window refused (no media ready, or the platform said no): put
+        // the player back instead of leaving an invisible session behind.
+        if (document.pictureInPictureElement !== video) {
+          restorePlayer();
+        }
+      });
+    } catch {
+      restorePlayer();
+    }
+    // Land on a browsable page: the film keeps playing in the pop-out while
+    // the title page shows what is on.
+    const current = targetRef.current;
+    navigate(`/title/${current.kind}/${current.tmdbId}`);
+  }, [navigate, restorePlayer]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const enter = () => setPoppedOut(true);
+    const leave = () => {
+      setPoppedOut(false);
+      // A deliberate leave (the app closed the window itself) must not yank
+      // the route around; a natural one (its own button, or the film ending)
+      // brings the full player back.
+      if (suppressLeaveRef.current) {
+        suppressLeaveRef.current = false;
+        return;
+      }
+      restorePlayer();
+    };
+    video.addEventListener("enterpictureinpicture", enter);
+    video.addEventListener("leavepictureinpicture", leave);
+    return () => {
+      video.removeEventListener("enterpictureinpicture", enter);
+      video.removeEventListener("leavepictureinpicture", leave);
+    };
+  }, [restorePlayer]);
+
+  useEffect(() => {
+    // The store flag and the platform window can drift (an explicit Play
+    // click on a title page while popped out): when the flag says full
+    // player but the element is still in the window, leave it deliberately.
+    if (poppedOut) return;
+    const video = videoRef.current;
+    if (!video || document.pictureInPictureElement !== video) return;
+    suppressLeaveRef.current = true;
+    void document.exitPictureInPicture().catch(() => undefined);
+  }, [poppedOut]);
+
+  // The pop-out window's own controls: seek jumps ride on the media session,
+  // and the film's name shows in the window.
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const jump = (delta: number) => () => {
+      const video = videoRef.current;
+      if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
+      video.currentTime = Math.min(video.duration, Math.max(0, video.currentTime + delta));
+      saveProgress();
+    };
+    navigator.mediaSession.setActionHandler("seekbackward", jump(-SEEK_STEP));
+    navigator.mediaSession.setActionHandler("seekforward", jump(SEEK_STEP));
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler("seekbackward", null);
+        navigator.mediaSession.setActionHandler("seekforward", null);
+      } catch {
+        // The reset is cosmetic; nothing depends on it.
+      }
+    };
+  }, [saveProgress]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+    navigator.mediaSession.metadata = meta
+      ? new MediaMetadata({ title: meta.title, artist: meta.subtitle ?? "" })
+      : null;
+    return () => {
+      navigator.mediaSession.metadata = null;
+    };
+  }, [meta]);
 
   // --- hotkeys (capture phase; Space must not re-trigger a focused button) ----------
   const actionsRef = useRef({ togglePlay, changeVolume, toggleMute, seekBy, toggleFullscreen, goBack });
@@ -555,6 +690,8 @@ export function PlayerPage() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // Popped out: the keys belong to whatever the user is browsing.
+      if (poppedRef.current) return;
       const origin = event.target as HTMLElement | null;
       if (origin && (origin.tagName === "INPUT" || origin.tagName === "TEXTAREA" || origin.isContentEditable)) {
         return;
@@ -610,7 +747,7 @@ export function PlayerPage() {
   // holds while the versions panel, an engine dialog or a stream error has
   // the floor, and it never touches the hotkey set: the existing keys keep
   // working, and a replay or a jump back out of the tail cancels it.
-  const bingeActive = routeType === "show" && valid && (activeProfile?.autoPlayNext ?? true);
+  const bingeActive = target.kind === "show" && (activeProfile?.autoPlayNext ?? true);
   const bingeNextRef = useRef(bingeNext);
   bingeNextRef.current = bingeNext;
   const bingeCanceledRef = useRef(false);
@@ -637,7 +774,7 @@ export function PlayerPage() {
     setVideoEnded(false);
     setSpeed(defaultRateRef.current);
     resumeAppliedRef.current = false;
-  }, [routeType, routeId, target.season, target.episode]);
+  }, [target.kind, target.tmdbId, target.season, target.episode]);
 
   // Trigger: read the video element directly, so a stale position left over
   // from the previous episode can never fire the countdown while the next one
@@ -730,10 +867,10 @@ export function PlayerPage() {
 
   const goEpisode = async (dir: "next" | "prev"): Promise<void> => {
     const nav = showNav;
-    if (!nav || routeType !== "show") return;
+    if (!nav || target.kind !== "show") return;
     const season = targetRef.current.season ?? 1;
     const episode = targetRef.current.episode ?? 1;
-    const base = `/player/show/${routeId}`;
+    const base = `/player/show/${target.tmdbId}`;
     if (dir === "next") {
       if (episode < nav.episodeCount) {
         navigate(`${base}?season=${season}&episode=${episode + 1}`);
@@ -753,7 +890,7 @@ export function PlayerPage() {
     if (!previous) return;
     try {
       // The last episode number comes from the season's own episode list.
-      const details = await getSeason(routeId, previous.season_number);
+      const details = await getSeason(target.tmdbId, previous.season_number);
       const last = details.episodes[details.episodes.length - 1];
       if (last) navigate(`${base}?season=${previous.season_number}&episode=${last.episode_number}`);
     } catch {
@@ -893,21 +1030,11 @@ export function PlayerPage() {
   // Long waits (resolving a torrent, buffering) swap the spinner for popcorn.
   const busySlow = useSlow(busy);
 
-  if (!valid) {
-    return (
-      <div className="player-root">
-        <div className="player-error">
-          <div className="player-error-title">Unknown title</div>
-          <button type="button" className="btn-primary" onClick={() => navigate("/")}>
-            Back home
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div ref={rootRef} className={`player-root${controlsVisible ? "" : " is-idle"}`}>
+    <div
+      ref={rootRef}
+      className={`player-root${controlsVisible ? "" : " is-idle"}${poppedOut ? " is-popped-out" : ""}`}
+    >
       <video
         ref={videoRef}
         className="player-video"
@@ -947,6 +1074,11 @@ export function PlayerPage() {
           const ref = playbackRef(targetRef.current);
           markWatched(ref, profileIdRef.current ?? undefined);
           clearResumePoint(ref, profileIdRef.current ?? undefined);
+          // Ended in the pop-out: the window closes itself, bring the full
+          // player back so the ended state is visible.
+          if (poppedRef.current) {
+            restorePlayer();
+          }
         }}
       />
 
@@ -1046,6 +1178,8 @@ export function PlayerPage() {
         onOpenSources={() => setSourcesOpen((open) => !open)}
         onCycleSpeed={cycleSpeed}
         audioAlert={audioWarning !== null}
+        popOutAvailable={PIP_AVAILABLE}
+        onTogglePopOut={popOut}
       />
 
       {sourcesOpen ? (
@@ -1113,4 +1247,102 @@ export function PlayerPage() {
       ) : null}
     </div>
   );
+}
+
+/**
+ * The player route: resolves the target from the URL and hands it to the
+ * shared session store (the persistent surface at app level does the rest).
+ * Renders nothing itself while the target is valid; the surface is already
+ * covering the screen.
+ */
+export function PlayerPage() {
+  const params = useParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { activeProfile } = useProfiles();
+
+  const routeType = params.type === "show" ? "show" : params.type === "movie" ? "movie" : null;
+  const routeId = Number(params.id);
+  const valid = routeType !== null && Number.isFinite(routeId) && routeId > 0;
+
+  const startOver = searchParams.get("start") === "1";
+  // Episode rows link ?season=&episode=; the resume link uses ?s=&e=. Accept
+  // both spellings, and let season 0 (specials) through - but a missing or
+  // empty param must not read as 0 (Number(null) === 0): fall back instead.
+  const seasonParam = parseEpisodeParam(searchParams, "s", "season");
+  const episodeParam = parseEpisodeParam(searchParams, "e", "episode");
+
+  const showResume = useMemo(
+    () => (routeType === "show" && valid ? latestShowResumePoint(routeId, activeProfile?.id) : null),
+    [routeType, routeId, valid, activeProfile?.id],
+  );
+
+  const target = useMemo(() => {
+    if (routeType === "movie") return { kind: "movie" as const, tmdbId: routeId };
+    const season =
+      seasonParam !== null && Number.isFinite(seasonParam) && seasonParam >= 0
+        ? seasonParam
+        : showResume?.season ?? 1;
+    const episode =
+      episodeParam !== null && Number.isFinite(episodeParam) && episodeParam > 0
+        ? episodeParam
+        : showResume?.episode ?? 1;
+    return { kind: "show" as const, tmdbId: routeId, season, episode };
+  }, [routeType, routeId, seasonParam, episodeParam, showResume]);
+
+  const targetKey = useMemo(
+    () =>
+      target.kind === "show"
+        ? `show:${target.tmdbId}:${target.season}:${target.episode}`
+        : `movie:${target.tmdbId}`,
+    [target],
+  );
+
+  // One visit key per route entry: a ref (it survives StrictMode's simulated
+  // remount of the same mount) mints a new key whenever the route changes,
+  // and the store treats a repeat of the same key as an already processed
+  // visit rather than a second, conflicting one.
+  const visitRef = useRef<{ routeKey: string; visitKey: string } | null>(null);
+  const location = useLocation();
+  const routeKey = `${location.pathname}${location.search}`;
+
+  useEffect(() => {
+    if (!valid) return;
+    if (visitRef.current?.routeKey !== routeKey) {
+      visitRef.current = {
+        routeKey,
+        visitKey: `v${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`,
+      };
+    }
+    const decision = openPlayerFromRoute(target, { startOver, visitKey: visitRef.current.visitKey });
+    if (decision === "redirect") {
+      // A play link reached the player route while the film is popped out:
+      // switch the pop-out over and land on a browsable page instead of a
+      // blank one behind the window.
+      navigate(`/title/${target.kind}/${target.tmdbId}`, { replace: true });
+    }
+  }, [valid, targetKey, startOver, routeKey]);
+
+  // Leaving the route closes the session (deferred, StrictMode safe). A
+  // popped-out film keeps playing; closing it is the pop-out window's own
+  // exit or the app quitting.
+  useEffect(() => {
+    return () => {
+      closePlayerIfOpen();
+    };
+  }, []);
+
+  if (!valid) {
+    return (
+      <div className="player-root">
+        <div className="player-error">
+          <div className="player-error-title">Unknown title</div>
+          <button type="button" className="btn-primary" onClick={() => navigate("/")}>
+            Back home
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return null;
 }

@@ -10,6 +10,7 @@ import {
   Maximize,
   Minimize,
   Pause,
+  PictureInPicture2,
   Play,
   Volume,
   Volume1,
@@ -35,11 +36,14 @@ export interface ControlsProps {
   speed: number;
   /** True when the playing version's audio cannot decode here. */
   audioAlert: boolean;
+  /** True when the platform picture-in-picture window is available. */
+  popOutAvailable: boolean;
   onTogglePlay: () => void;
   onSeek: (seconds: number) => void;
   onVolume: (volume: number) => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
+  onTogglePopOut: () => void;
   onBack: () => void;
   /** Open/close the versions panel (PlayerPage owns the panel). */
   onOpenSources: () => void;
@@ -62,11 +66,13 @@ export function Controls(props: ControlsProps) {
     fullscreen,
     speed,
     audioAlert,
+    popOutAvailable,
     onTogglePlay,
     onSeek,
     onVolume,
     onToggleMute,
     onToggleFullscreen,
+    onTogglePopOut,
     onBack,
     onOpenSources,
     onCycleSpeed,
@@ -212,6 +218,18 @@ export function Controls(props: ControlsProps) {
             <ListVideo size={22} aria-hidden />
             <span className="player-sources-label">Versions</span>
           </button>
+
+          {popOutAvailable && mediaReady ? (
+            <button
+              type="button"
+              className="player-btn"
+              onClick={onTogglePopOut}
+              aria-label="Pop out"
+              title="Pop out"
+            >
+              <PictureInPicture2 size={22} aria-hidden />
+            </button>
+          ) : null}
 
           <button
             type="button"

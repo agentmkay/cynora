@@ -17,6 +17,19 @@
   cursor: none;
 }
 
+/* Popped out: the surface must stay in the document (the picture-in-picture
+   window renders this video element), it just moves out of the way so the
+   user can browse the app underneath. */
+.player-root.is-popped-out {
+  left: -20000px;
+  right: auto;
+  top: 0;
+  bottom: auto;
+  width: 480px;
+  height: 270px;
+  pointer-events: none;
+}
+
 .player-video {
   position: absolute;
   inset: 0;
