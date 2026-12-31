@@ -294,6 +294,34 @@ export function clearProfileWatched(profileId: string): void {
   }
 }
 
+// --- read access for the stats page -----------------------------------------
+//
+// The stats page needs completion times, not just the isWatched boolean, so
+// the marks of one profile are exposed here without leaking the raw store.
+
+export interface WatchedMarkInfo {
+  type: ProgressType;
+  tmdbId: number;
+  season?: number;
+  episode?: number;
+  /** Epoch ms the mark was written. */
+  watchedAt: number;
+}
+
+/** Watched marks of one profile, most recent first. */
+export function listWatchedMarks(profileId: string): WatchedMarkInfo[] {
+  return Object.values(readWatchedStore())
+    .filter((mark) => mark.profileId === profileId)
+    .map((mark) => ({
+      type: mark.type,
+      tmdbId: mark.tmdbId,
+      ...(mark.type === "show" && mark.season !== undefined ? { season: mark.season } : {}),
+      ...(mark.type === "show" && mark.episode !== undefined ? { episode: mark.episode } : {}),
+      watchedAt: mark.watchedAt,
+    }))
+    .sort((a, b) => b.watchedAt - a.watchedAt);
+}
+
 // --- change notifications (Continue Watching re-renders through these) ------
 
 const listeners = new Set<() => void>();

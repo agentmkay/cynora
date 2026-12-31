@@ -20,6 +20,7 @@ import {
 import type { MediaType } from "../api/types";
 import type { ResumePoint } from "./progressContract";
 import { clearProfileProgress, clearProfileWatched } from "./progress";
+import { clearProfileSessions } from "./watchSessions";
 import {
   DEFAULT_AVATAR,
   MAX_NAME_LENGTH,
@@ -203,6 +204,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       if (!snapshot?.profiles.some((profile) => profile.id === id)) return;
       clearProfileProgress(id);
       clearProfileWatched(id);
+      clearProfileSessions(id);
       mutate((current) => {
         const remaining = current.profiles.filter((profile) => profile.id !== id);
         if (remaining.length === current.profiles.length) return current;

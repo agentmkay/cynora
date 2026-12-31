@@ -11,6 +11,7 @@ import { TitleCaptureFlow } from "./dev/titleFlow";
 import { HomePage } from "./pages/HomePage";
 import { GenresPage } from "./pages/GenresPage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { StatsPage } from "./pages/StatsPage";
 import { PersonPage } from "./pages/PersonPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { SettingsProvider } from "../store/appSettings";
@@ -55,6 +56,7 @@ export function App() {
                             <Route path="/" element={<HomePage />} />
                             <Route path="/genres" element={<GenresPage />} />
                             <Route path="/library" element={<LibraryPage />} />
+                            <Route path="/stats" element={<StatsPage />} />
                             <Route path="/person/:id" element={<PersonPage />} />
                             <Route path="/settings" element={<SettingsPage engine={engine} />} />
                             <Route path="/profile" element={<ProfilesPage />} />
