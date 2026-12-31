@@ -29,6 +29,8 @@ export interface ProfileRecord {
   createdAt: number;
   watchlist: WatchlistEntry[];
   resumePoints: ResumePoint[];
+  /** Settings > Playback: auto-play next episode. Missing on older records reads as on. */
+  autoPlayNext: boolean;
 }
 
 export interface ProfilesSnapshot {
@@ -129,6 +131,9 @@ function parseProfile(raw: unknown): ProfileRecord | null {
     createdAt: typeof v.createdAt === "number" ? v.createdAt : Date.now(),
     watchlist: parseWatchlist(v.watchlist),
     resumePoints: parseResumePoints(v.resumePoints),
+    // Records saved before this setting existed keep the default (on);
+    // only an explicit false turns it off.
+    autoPlayNext: v.autoPlayNext !== false,
   };
 }
 
