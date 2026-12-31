@@ -23,7 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { getMovie, getSeason, getShow, reportPlaybackProgress } from "../../api/endpoints";
-import type { Stream } from "../../api/types";
+import type { SeasonSummary, Stream } from "../../api/types";
 import {
   clearResumePoint,
   getResumePoint,
@@ -45,6 +45,8 @@ import { usePlayback, type PlayerTarget } from "./usePlayback";
 import { useWatchJournal } from "./useWatchJournal";
 import { useSlow } from "../useSlow";
 import { useUiEvents } from "./useUiEvents";
+import { setRemoteSource, notifyRemoteChange } from "../remote/remoteBus";
+import type { RemoteCommand, RemotePlaybackState } from "../remote/remoteBus";
 import "./player.css";
 
 /** The progress/watched-store ref for a playback target (episode-aware for shows). */
@@ -208,11 +210,16 @@ export function PlayerPage() {
     metaRef.current = meta;
   }, [meta]);
 
+  // Episode bookkeeping for the phone's next/prev buttons: which seasons the
+  // show has and how many episodes the current one lists.
+  const [showNav, setShowNav] = useState<{ seasons: SeasonSummary[]; episodeCount: number } | null>(null);
+
   useEffect(() => {
     if (!valid) return;
     const controller = new AbortController();
     let cancelled = false;
     setBingeNext(null);
+    setShowNav(null);
     if (routeType === "movie") {
       void getMovie(routeId, { signal: controller.signal })
         .then((details) => {
@@ -247,6 +254,10 @@ export function PlayerPage() {
               subtitle: `S${seasonNo}:E${episodeNo}${episode ? ` · ${episode.name}` : ""}`,
               poster: details.poster,
               genres: details.genres,
+            });
+            setShowNav({
+              seasons: details.seasons.filter((entry) => entry.episode_count > 0),
+              episodeCount: season.episodes.length,
             });
             // Binge plan: the next episode of the same show, this season
             // first, else the first episode of the next season. Nothing found
@@ -671,6 +682,155 @@ export function PlayerPage() {
     }, 1000);
     return () => window.clearTimeout(id);
   }, [bingeCount, sourcesOpen, dialog, videoError, startNextEpisode, cancelBinge]);
+
+  // --- phone remote (the passenger side) --------------------------------------------
+  // The page on the phone mirrors this player; its taps land on the same
+  // actions the hotkeys use, so no second control path exists. Refs keep the
+  // registration stable while the closures are refreshed on every render.
+  const remoteProviderRef = useRef<() => RemotePlaybackState | null>(() => null);
+  const remoteHandlerRef = useRef<(command: RemoteCommand) => void>(() => {});
+  remoteProviderRef.current = () => {
+    const video = videoRef.current;
+    const phase = status.phase;
+    const playingNow = Boolean(video && video.src && !video.paused && !video.ended);
+    let remoteStatus: RemotePlaybackState["status"];
+    let note: string | null = null;
+    if (phase === "starting") {
+      remoteStatus = "starting";
+      note = status.note;
+    } else if (phase === "session") {
+      remoteStatus = status.state;
+    } else if (phase === "ready") {
+      remoteStatus = videoBuffering && playingNow ? "buffering" : playingNow ? "playing" : "paused";
+    } else if (phase === "error") {
+      remoteStatus = "error";
+      note = videoError ?? status.message;
+    } else {
+      remoteStatus = "idle";
+    }
+    const episode = targetRef.current.episode ?? 1;
+    const nav = showNav;
+    const index = nav ? nav.seasons.findIndex((entry) => entry.season_number === targetRef.current.season) : -1;
+    const episodeNav = targetRef.current.kind === "show" && nav !== null;
+    return {
+      status: remoteStatus,
+      note,
+      title: meta?.title ?? null,
+      subtitle: meta?.subtitle ?? null,
+      positionSec: video?.currentTime ?? 0,
+      durationSec: video && Number.isFinite(video.duration) ? video.duration : 0,
+      bufferedEnd,
+      playing: playingNow,
+      volume,
+      muted,
+      canPrev: episodeNav && (episode > 1 || index > 0),
+      canNext: episodeNav && (episode < (nav?.episodeCount ?? 0) || (index >= 0 && index < (nav?.seasons.length ?? 0) - 1)),
+    };
+  };
+
+  const goEpisode = async (dir: "next" | "prev"): Promise<void> => {
+    const nav = showNav;
+    if (!nav || routeType !== "show") return;
+    const season = targetRef.current.season ?? 1;
+    const episode = targetRef.current.episode ?? 1;
+    const base = `/player/show/${routeId}`;
+    if (dir === "next") {
+      if (episode < nav.episodeCount) {
+        navigate(`${base}?season=${season}&episode=${episode + 1}`);
+        return;
+      }
+      const index = nav.seasons.findIndex((entry) => entry.season_number === season);
+      const next = index >= 0 ? nav.seasons[index + 1] : undefined;
+      if (next && next.episode_count > 0) navigate(`${base}?season=${next.season_number}&episode=1`);
+      return;
+    }
+    if (episode > 1) {
+      navigate(`${base}?season=${season}&episode=${episode - 1}`);
+      return;
+    }
+    const index = nav.seasons.findIndex((entry) => entry.season_number === season);
+    const previous = index > 0 ? nav.seasons[index - 1] : undefined;
+    if (!previous) return;
+    try {
+      // The last episode number comes from the season's own episode list.
+      const details = await getSeason(routeId, previous.season_number);
+      const last = details.episodes[details.episodes.length - 1];
+      if (last) navigate(`${base}?season=${previous.season_number}&episode=${last.episode_number}`);
+    } catch {
+      // No season data: the step back stays a no-op instead of guessing.
+    }
+  };
+
+  remoteHandlerRef.current = (command) => {
+    const actions = actionsRef.current;
+    const video = videoRef.current;
+    switch (command.type) {
+      case "toggle-play":
+        actions.togglePlay();
+        break;
+      case "toggle-mute":
+        actions.toggleMute();
+        break;
+      case "toggle-fullscreen":
+        actions.toggleFullscreen();
+        break;
+      case "seek":
+        actions.seekBy(command.delta);
+        break;
+      case "seek-to":
+        if (video && video.src && Number.isFinite(video.duration) && video.duration > 0) {
+          video.currentTime = Math.min(Math.max(0, command.seconds), video.duration);
+          saveProgress();
+          pokeControls();
+        }
+        break;
+      case "volume":
+        actions.changeVolume(command.delta);
+        break;
+      case "episode":
+        void goEpisode(command.dir);
+        break;
+    }
+  };
+
+  useEffect(() => {
+    setRemoteSource({
+      provider: () => remoteProviderRef.current(),
+      handler: (command) => remoteHandlerRef.current(command),
+    });
+    return () => setRemoteSource(null);
+  }, []);
+
+  // Live mirror for phones: every media event pokes the bus (throttled in
+  // the bridge). Media events keep firing while the window sits behind
+  // others, which background timers do not.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    let last = 0;
+    const poke = () => {
+      const now = Date.now();
+      if (now - last < 200) return;
+      last = now;
+      notifyRemoteChange();
+    };
+    const names = [
+      "timeupdate",
+      "play",
+      "pause",
+      "volumechange",
+      "waiting",
+      "playing",
+      "canplay",
+      "seeked",
+      "ended",
+      "durationchange",
+    ];
+    for (const name of names) video.addEventListener(name, poke);
+    return () => {
+      for (const name of names) video.removeEventListener(name, poke);
+    };
+  }, []);
 
   // --- video event handlers -------------------------------------------------------------
   const onLoadedMetadata = () => {

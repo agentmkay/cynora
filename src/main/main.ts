@@ -16,6 +16,7 @@ import { registerSettingsIpc } from "./appSettingsPersistence";
 import { registerAppInfoIpc } from "./appInfo";
 import { initProfilesStorage, registerProfilesIpc } from "./profilesPersistence";
 import { maybeAutoCheck, registerUpdatesIpc } from "./updateChecker";
+import { RemoteShare } from "./remoteServer";
 import { BRAND } from "../ui/theme/theme";
 
 // Dev runs keep profiles in a separate userData dir (Cynora-Dev).
@@ -31,8 +32,11 @@ if (!app.requestSingleInstanceLock()) {
 
 function run(): void {
   // Capture tours walk screens on renderer timers; keep the renderer
-  // unthrottled even while the window is not frontmost.
+  // unthrottled even while the window is not frontmost. Background timer
+  // throttling stays off for the same reason: the phone remote's snapshot
+  // rhythm and the trailer previews must survive an occluded window.
   app.commandLine.appendSwitch("disable-renderer-backgrounding");
+  app.commandLine.appendSwitch("disable-background-timer-throttling");
 
   const appRoot = app.getAppPath();
   const engineBinary = resolveEngineBinary(process.env.CYNORA_ENGINE_BIN);
@@ -68,6 +72,17 @@ function run(): void {
   let capturesDone = 0;
   const captureDir = process.env.CYNORA_CAPTURE_DIR;
   const captureTarget = Number(process.env.CYNORA_CAPTURE_COUNT ?? "2");
+
+  // The phone remote: one tiny server, one pairing page. The renderer is the
+  // source of playback state; commands from phones go back the other way.
+  const remote = new RemoteShare({
+    onStatus: (status) => {
+      if (win && !win.isDestroyed()) win.webContents.send("cynora:remote-status", status);
+    },
+    onCommand: (command) => {
+      if (win && !win.isDestroyed()) win.webContents.send("cynora:remote-command", command);
+    },
+  });
 
   function createWindow(): void {
     win = new BrowserWindow({
@@ -135,6 +150,10 @@ function run(): void {
     registerSettingsIpc();
     registerAppInfoIpc(engine);
     registerUpdatesIpc(() => win);
+    ipcMain.handle("cynora:remote-start", () => remote.start());
+    ipcMain.handle("cynora:remote-stop", () => remote.stop());
+    ipcMain.handle("cynora:remote-get", () => remote.status);
+    ipcMain.on("cynora:remote-state", (_event, state: unknown) => remote.pushState(state));
 
     ipcMain.on("cynora:capture-ready", async (_event, name: string) => {
       if (!captureDir || !win) return;
@@ -228,11 +247,13 @@ function run(): void {
   let engineStopped = false;
   app.on("will-quit", (event) => {
     if (engineStopped) return;
-    // Reaping the engine is async: hold the quit until stop() has finished.
+    // Wind-down order: the pairing server first, then the engine; the quit
+    // is held until both have finished so nothing is left behind.
     event.preventDefault();
-    void engine
+    void remote
       .stop()
       .catch(() => undefined)
+      .then(() => engine.stop().catch(() => undefined))
       .then(() => {
         engineStopped = true;
         app.exit(0);

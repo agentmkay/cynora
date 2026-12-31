@@ -3028,6 +3028,53 @@ code {
   outline-offset: 2px;
 }
 
+/* ---- phone remote pairing panel -------------------------------------------------- */
+
+.remote-pair {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding-top: 18px;
+}
+
+.remote-qr {
+  flex: none;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #f3efe6;
+}
+
+.remote-qr svg {
+  display: block;
+}
+
+.remote-pair-text {
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.remote-url {
+  display: block;
+  margin: 8px 0 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12.5px;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.remote-line {
+  margin-top: 8px;
+}
+
+.remote-error {
+  margin: 10px 0 0;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
 .accent-row {
   padding-bottom: 14px;
 }
