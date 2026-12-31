@@ -1,7 +1,7 @@
 {
   "name": "cynora-app",
   "productName": "Cynora",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Cynora - desktop streaming app shell (wave 1)",
   "type": "module",
