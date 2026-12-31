@@ -32,6 +32,7 @@ import { formatRate, formatSize, streamLabel } from "./format";
 import { audioCompat } from "./audioCompat";
 import { Controls } from "./Controls";
 import { usePlayback, type PlayerTarget } from "./usePlayback";
+import { useWatchJournal } from "./useWatchJournal";
 import { useSlow } from "../useSlow";
 import { useUiEvents } from "./useUiEvents";
 import "./player.css";
@@ -53,6 +54,8 @@ interface PlayerMeta {
   title: string;
   subtitle: string | null;
   poster: string | null;
+  /** Genre names, copied into the watch journal when present. */
+  genres?: string[];
 }
 
 const VOLUME_KEY = "cynora.player.volume";
@@ -199,6 +202,7 @@ export function PlayerPage() {
               ? `${details.year}${minutes ? ` · ${Math.floor(minutes / 60)}h ${minutes % 60}m` : ""}`
               : null,
             poster: details.poster,
+            genres: details.genres,
           });
         })
         .catch(() => {
@@ -217,6 +221,7 @@ export function PlayerPage() {
               title: details.title,
               subtitle: `S${target.season}:E${target.episode}${episode ? ` · ${episode.name}` : ""}`,
               poster: details.poster,
+              genres: details.genres,
             });
           } catch {
             // Episode name is decoration; the S:E label is already set.
@@ -231,6 +236,16 @@ export function PlayerPage() {
       controller.abort();
     };
   }, [valid, routeType, routeId, target.season, target.episode]);
+
+  // Watch-time journal for the stats page: one record per visit holding the
+  // seconds the video actually advanced. It reuses the details fetched above,
+  // so it adds no engine calls.
+  useWatchJournal({
+    target,
+    profileId: activeProfile?.id,
+    videoRef,
+    readMeta: () => metaRef.current,
+  });
 
   // --- video element wiring ----------------------------------------------------
   const [currentTime, setCurrentTime] = useState(0);

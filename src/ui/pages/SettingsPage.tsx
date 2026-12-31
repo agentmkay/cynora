@@ -12,6 +12,7 @@ import { useProfiles } from "../../store/profiles";
 import { useAppSettings } from "../../store/appSettings";
 import { getRegisteredProgressStore } from "../../store/progressContract";
 import { clearProfileWatched, countWatchedMarks } from "../../store/progress";
+import { clearProfileSessions, countProfileSessions } from "../../store/watchSessions";
 import { ACCENT_PRESETS, resolveAccent, isValidHexColor } from "../theme/accents";
 import { BRAND } from "../theme/theme";
 import { captureMode, captureReadyOnce } from "../capture";
@@ -56,14 +57,19 @@ function CynoraPanel() {
   const resumeCount = contractPoints
     ? contractPoints.length
     : activeProfile.resumePoints.length;
-  // Watched marks count as history too: a finished title keeps its badge
-  // until this Clear (resume points and marks go together).
+  // Watched marks and watch-time journal sessions count as history too: a
+  // finished title keeps its badge until this Clear (resume points, marks and
+  // sessions go together).
   const watchedCount = countWatchedMarks(activeProfile.id);
+  const sessionCount = countProfileSessions(activeProfile.id);
   const historyBits = [
     resumeCount > 0
       ? `${resumeCount} resume ${resumeCount === 1 ? "point" : "points"}`
       : null,
     watchedCount > 0 ? `${watchedCount} watched` : null,
+    sessionCount > 0
+      ? `${sessionCount} watch ${sessionCount === 1 ? "session" : "sessions"}`
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -107,7 +113,7 @@ function CynoraPanel() {
       {confirming && (
         <ConfirmDialog
           title="Clear watch history?"
-          body={`Removes the resume points and watched marks ${BRAND.name} keeps for ${activeProfile.name} on this device. The engine's own watched state is not touched.`}
+          body={`Removes the resume points, watched marks and watch sessions ${BRAND.name} keeps for ${activeProfile.name} on this device. The engine's own watched state is not touched.`}
           confirmLabel="Clear history"
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
@@ -118,6 +124,7 @@ function CynoraPanel() {
             }
             resumeClear();
             clearProfileWatched(activeProfile.id);
+            clearProfileSessions(activeProfile.id);
             setConfirming(false);
           }}
         />
