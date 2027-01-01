@@ -65,9 +65,14 @@
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0));
 }
 
-/* Keep the back button clear of the macOS traffic lights. */
+/* Keep the back button clear of the macOS traffic lights; in element
+ * fullscreen the window chrome is gone, so the band breathes evenly again. */
 .platform-darwin .player-top {
   padding-left: 84px;
+}
+
+.player-ui.is-fullscreen .player-top {
+  padding-left: 26px;
 }
 
 .player-title-name {
@@ -120,29 +125,51 @@
 
 /* ---- bottom bar ------------------------------------------------------------- */
 
+/* The bar is a band, not a strip: real vertical padding around the seek row
+ * and the control row, and --player-bar-h records its height for the overlays
+ * that sit above it (binge card, More menu). */
+.player-root {
+  --player-bar-h: 131px;
+}
+
+.player-root:has(.player-bottom.is-fullscreen) {
+  --player-bar-h: 149px;
+}
+
 .player-bottom {
-  padding: 30px 26px 20px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0));
+  padding: 26px 28px 22px;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.68) 62%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+/* Fullscreen has no window chrome, so the same band breathes with wider
+ * padding instead of stretching one thin line across a bigger screen. */
+.player-bottom.is-fullscreen {
+  padding: 34px 48px 30px;
 }
 
 .player-seek {
   position: relative;
-  padding: 10px 0 8px;
+  padding: 12px 0 12px;
   cursor: pointer;
   touch-action: none;
 }
 
 .player-seek-track {
   position: relative;
-  height: 4px;
-  border-radius: 2px;
+  height: 5px;
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.18);
   transition: height 0.12s ease;
 }
 
 .player-seek:hover .player-seek-track,
 .player-seek:focus-visible .player-seek-track {
-  height: 6px;
+  height: 7px;
 }
 
 .player-seek-buffered {
@@ -150,7 +177,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  border-radius: 2px;
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.32);
 }
 
@@ -159,7 +186,7 @@
   top: 0;
   bottom: 0;
   left: 0;
-  border-radius: 2px;
+  border-radius: 3px;
   background: var(--accent);
 }
 
@@ -181,7 +208,7 @@
 
 .player-seek-tooltip {
   position: absolute;
-  bottom: 30px;
+  bottom: 32px;
   transform: translateX(-50%);
   padding: 4px 10px;
   border-radius: 8px;
@@ -195,11 +222,30 @@
   white-space: nowrap;
 }
 
+/* Two groups on one line: transport owns the left, session controls the
+ * right, and the divider keeps the halves reading as separate clusters. */
 .player-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 4px;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.player-bottom.is-fullscreen .player-row {
+  margin-top: 16px;
+}
+
+.player-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.player-divider {
+  width: 1px;
+  height: 28px;
+  margin: 0 16px;
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .player-btn {
@@ -216,7 +262,7 @@
 }
 
 .player-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--accent-rgb), 0.16);
 }
 
 .player-back {
@@ -229,16 +275,42 @@
 .player-volume {
   display: flex;
   align-items: center;
+  gap: 2px;
 }
 
 .player-volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
   width: 110px;
-  accent-color: var(--accent);
+  height: 26px;
+  margin: 0;
+  background: transparent;
   cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.player-volume-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--vol, 100%),
+    rgba(255, 255, 255, 0.18) var(--vol, 100%)
+  );
+}
+
+.player-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
 }
 
 .player-time {
-  margin-left: 10px;
+  margin-left: 8px;
   font-size: 13.5px;
   color: var(--dim);
   font-variant-numeric: tabular-nums;
@@ -256,6 +328,16 @@
 
 .player-row-spacer {
   flex: 1;
+}
+
+/* Compact widths: labels step aside and the slider shortens before anything
+ * would ever collide. */
+.player-bottom.is-compact .player-volume-slider {
+  width: 88px;
+}
+
+.player-bottom.is-compact .player-sources-label {
+  display: none;
 }
 
 /* ---- loading / buffering ------------------------------------------------------ */
@@ -459,9 +541,12 @@
 }
 
 .player-sources-btn {
+  width: auto;
+  min-width: 40px;
   display: flex;
   align-items: center;
   gap: 7px;
+  padding: 0 11px;
 }
 
 .player-sources-btn .player-sources-label {
@@ -479,7 +564,7 @@
   right: 24px;
   z-index: 24;
   width: min(440px, calc(100vw - 48px));
-  max-height: calc(100vh - 190px);
+  max-height: calc(100vh - 240px);
   display: flex;
   flex-direction: column;
   padding: 16px;
@@ -622,6 +707,75 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- overflow menu (compact widths) -------------------------------------------------- */
+
+/* Narrow windows fold speed/versions/pop-out into a small menu above the
+ * bar's right end; the rows call the very handlers the hidden buttons call. */
+.player-more {
+  position: absolute;
+  right: 24px;
+  bottom: calc(var(--player-bar-h) + 12px);
+  z-index: 25;
+  min-width: 216px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(13, 14, 18, 0.94);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.player-more-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.player-more-row:hover {
+  background: rgba(var(--accent-rgb), 0.16);
+}
+
+.player-more-row:active {
+  background: rgba(var(--accent-rgb), 0.24);
+}
+
+.player-more-label {
+  flex: 1;
+}
+
+.player-more-value {
+  min-width: 34px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.player-more-btn.is-alert {
+  color: var(--accent);
+}
+
 /* ---- binge countdown ---------------------------------------------------------------- */
 
 /* Small card above the control bar when an episode nears its end: it counts
@@ -629,7 +783,7 @@
  * so the card stays up (outside the auto-hide cycle) until answered. */
 .player-binge {
   position: absolute;
-  bottom: 118px;
+  bottom: calc(var(--player-bar-h) + 14px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 21;
@@ -710,6 +864,7 @@
 .player-btn:focus-visible,
 .player-bigbtn:focus-visible,
 .player-seek:focus-visible,
+.player-more-row:focus-visible,
 .player-binge-play:focus-visible,
 .player-binge-cancel:focus-visible {
   outline: 2px solid var(--accent);

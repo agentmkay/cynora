@@ -2,13 +2,22 @@
 // bottom control bar (seek with hover tooltip and buffered range, volume,
 // time, fullscreen). All state comes in via props; hotkeys and the video
 // element live in PlayerPage (hotkey feedback = the bar itself, no toast).
+//
+// The bar is two groups, not one strip: transport on the left (play/pause,
+// mute + volume, time), session controls on the right (speed, versions,
+// pop-out, fullscreen) with a divider between. Comfort comes from the bar's
+// own height and padding, the group gaps and the accent hover tint. At
+// compact widths the labels and slider shorten, and past the collapse point
+// speed/versions/pop-out fold into a small "More" menu (same handlers, no
+// second control path); fullscreen widens the padding instead of stretching.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ChevronLeft,
   ListVideo,
   Maximize,
   Minimize,
+  MoreVertical,
   Pause,
   PictureInPicture2,
   Play,
@@ -80,7 +89,31 @@ export function Controls(props: ControlsProps) {
 
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
   const [dragRatio, setDragRatio] = useState<number | null>(null);
+  const [viewportW, setViewportW] = useState(() => (typeof window === "undefined" ? 1400 : window.innerWidth));
+  const [moreOpen, setMoreOpen] = useState(false);
   const barRef = useRef<HTMLDivElement | null>(null);
+
+  // Breakpoints ride on the real viewport, so the same state covers a resized
+  // window and element fullscreen (which widens the viewport).
+  useEffect(() => {
+    const onResize = () => setViewportW(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const compact = viewportW <= 1240;
+  const collapsed = viewportW <= 1060;
+
+  // A click anywhere outside the More menu and its button closes it.
+  useEffect(() => {
+    if (!moreOpen || !collapsed) return;
+    const onDown = (event: PointerEvent) => {
+      const origin = event.target as HTMLElement | null;
+      if (origin && origin.closest(".player-more, .player-more-btn")) return;
+      setMoreOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [moreOpen, collapsed]);
 
   const ratio = duration > 0 ? Math.min(1, currentTime / duration) : 0;
   const shown = dragRatio ?? ratio;
@@ -99,7 +132,7 @@ export function Controls(props: ControlsProps) {
   const VolumeIcon = muted ? VolumeX : volume === 0 ? Volume : volume < 0.5 ? Volume1 : Volume2;
 
   return (
-    <div className={`player-ui${visible ? " is-visible" : ""}`}>
+    <div className={`player-ui${visible ? " is-visible" : ""}${fullscreen ? " is-fullscreen" : ""}`}>
       <header className="player-top">
         <button type="button" className="player-btn player-back" onClick={onBack} aria-label="Back to title">
           <ChevronLeft size={26} aria-hidden />
@@ -124,7 +157,9 @@ export function Controls(props: ControlsProps) {
         ) : null}
       </div>
 
-      <footer className="player-bottom">
+      <footer
+        className={`player-bottom${fullscreen ? " is-fullscreen" : ""}${compact ? " is-compact" : ""}`}
+      >
         <div
           ref={barRef}
           className="player-seek"
@@ -165,69 +200,90 @@ export function Controls(props: ControlsProps) {
         </div>
 
         <div className="player-row">
-          <button type="button" className="player-btn" onClick={onTogglePlay} aria-label={playing ? "Pause" : "Play"}>
-            {playing ? <Pause size={22} aria-hidden /> : <Play size={22} aria-hidden />}
-          </button>
-
-          <div className="player-volume">
-            <button
-              type="button"
-              className="player-btn"
-              onClick={onToggleMute}
-              aria-label={muted ? "Unmute" : "Mute"}
-            >
-              <VolumeIcon size={22} aria-hidden />
+          <div className="player-group player-group-transport">
+            <button type="button" className="player-btn" onClick={onTogglePlay} aria-label={playing ? "Pause" : "Play"}>
+              {playing ? <Pause size={22} aria-hidden /> : <Play size={22} aria-hidden />}
             </button>
-            <input
-              className="player-volume-slider"
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={muted ? 0 : volume}
-              onChange={(event) => onVolume(Number(event.target.value))}
-              aria-label="Volume"
-            />
-          </div>
 
-          <div className="player-time">
-            <span className="player-time-now">{formatClock(currentTime)}</span>
-            <span className="player-time-sep">/</span>
-            <span className="player-time-total">{duration > 0 ? formatClock(duration) : "n/a"}</span>
+            <div className="player-volume">
+              <button
+                type="button"
+                className="player-btn"
+                onClick={onToggleMute}
+                aria-label={muted ? "Unmute" : "Mute"}
+              >
+                <VolumeIcon size={22} aria-hidden />
+              </button>
+              <input
+                className="player-volume-slider"
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={muted ? 0 : volume}
+                style={{ "--vol": `${muted ? 0 : Math.round(volume * 100)}%` } as CSSProperties}
+                onChange={(event) => onVolume(Number(event.target.value))}
+                aria-label="Volume"
+              />
+            </div>
+
+            <div className="player-time">
+              <span className="player-time-now">{formatClock(currentTime)}</span>
+              <span className="player-time-sep">/</span>
+              <span className="player-time-total">{duration > 0 ? formatClock(duration) : "n/a"}</span>
+            </div>
           </div>
 
           <div className="player-row-spacer" />
 
-          <button
-            type="button"
-            className="player-btn player-speed-btn"
-            onClick={onCycleSpeed}
-            aria-label="Watch speed"
-            title="Watch speed"
-          >
-            <span className="player-speed-label">{speed}x</span>
-          </button>
+          {!collapsed ? <div className="player-divider" aria-hidden /> : null}
 
-          <button
-            type="button"
-            className={`player-btn player-sources-btn${audioAlert ? " is-alert" : ""}`}
-            onClick={onOpenSources}
-            aria-label="Versions"
-            title="Versions"
-          >
-            <ListVideo size={22} aria-hidden />
-            <span className="player-sources-label">Versions</span>
-          </button>
+          {!collapsed ? (
+            <div className="player-group player-group-session">
+              <button
+                type="button"
+                className="player-btn player-speed-btn"
+                onClick={onCycleSpeed}
+                aria-label="Watch speed"
+                title="Watch speed"
+              >
+                <span className="player-speed-label">{speed}x</span>
+              </button>
 
-          {popOutAvailable && mediaReady ? (
+              <button
+                type="button"
+                className={`player-btn player-sources-btn${audioAlert ? " is-alert" : ""}`}
+                onClick={onOpenSources}
+                aria-label="Versions"
+                title="Versions"
+              >
+                <ListVideo size={22} aria-hidden />
+                <span className="player-sources-label">Versions</span>
+              </button>
+
+              {popOutAvailable && mediaReady ? (
+                <button
+                  type="button"
+                  className="player-btn"
+                  onClick={onTogglePopOut}
+                  aria-label="Pop out"
+                  title="Pop out"
+                >
+                  <PictureInPicture2 size={22} aria-hidden />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {collapsed ? (
             <button
               type="button"
-              className="player-btn"
-              onClick={onTogglePopOut}
-              aria-label="Pop out"
-              title="Pop out"
+              className={`player-btn player-more-btn${audioAlert ? " is-alert" : ""}`}
+              onClick={() => setMoreOpen((open) => !open)}
+              aria-label="More controls"
+              aria-expanded={moreOpen}
             >
-              <PictureInPicture2 size={22} aria-hidden />
+              <MoreVertical size={22} aria-hidden />
             </button>
           ) : null}
 
@@ -241,6 +297,41 @@ export function Controls(props: ControlsProps) {
           </button>
         </div>
       </footer>
+
+      {collapsed && moreOpen ? (
+        <div className="player-more" role="menu" aria-label="More playback controls">
+          <button type="button" role="menuitem" className="player-more-row" onClick={onCycleSpeed}>
+            <span className="player-more-label">Watch speed</span>
+            <span className="player-more-value">{speed}x</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="player-more-row"
+            onClick={() => {
+              setMoreOpen(false);
+              onOpenSources();
+            }}
+          >
+            <ListVideo size={20} aria-hidden />
+            <span className="player-more-label">Versions</span>
+          </button>
+          {popOutAvailable && mediaReady ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="player-more-row"
+              onClick={() => {
+                setMoreOpen(false);
+                onTogglePopOut();
+              }}
+            >
+              <PictureInPicture2 size={20} aria-hidden />
+              <span className="player-more-label">Pop out</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
