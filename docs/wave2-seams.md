@@ -33,7 +33,7 @@ nothing needs to be re-architected, only filled in.
   `listLibraryMovies` fetch; shows items if any, else an empty state.
 - Add/remove client functions ready: `addToLibrary`, `removeFromLibrary`
   (POST/DELETE `/library/{media}/{tmdb_id}`; 409 `already_in_library` comes
-  from a *Kodi* library, not Elementum's own).
+  from the media-center library the engine links to, not Elementum's own).
 - Wave 2: management UI (add buttons, states/filters via `listLibraryFilters`,
   shows tab). Note: the first `/library/{media}/filters` call for a language
   can take about a minute for a large library (TMDB backfill, per spec).
@@ -47,7 +47,7 @@ nothing needs to be re-architected, only filled in.
   `tracker_not_authorized` on the test engine and the local watched field did
   NOT change (observed on v0.1.123, standalone, no tracker linked). Wave 2
   must decide: link a tracker (Trakt device flow via `/tracker/authorize`),
-  or verify local watched behavior against a Kodi-connected engine.
+  or verify local watched behavior against a tracker-connected engine.
 
 ## Profiles / accounts
 

@@ -20,14 +20,15 @@ touch anything. The user-facing README lives at [README.md](README.md).
 ```
 src/
   main/        Electron main process: window, engine lifecycle, IPC, update
-               checker, app-settings/profiles persistence (userData JSON)
+               checker, phone remote server, app-settings/profiles
+               persistence (userData JSON)
   engine/      EngineManager: spawn/connect, health polling, port fallback
   api/         Typed client for the engine's JSON API
                client.ts (transport), endpoints.ts (routes), types.ts,
                openapi.snapshot.yaml (committed spec snapshot)
   store/       profiles (local accounts), progress/resume + watched,
-               appSettings (accent/theme, developer mode)
-  ui/          App shell, components, pages, player
+               watch-session journal, appSettings (accent/theme, playback)
+  ui/          App shell, components, pages, player, phone remote, stats
   renderer/    Vite entry, global stylesheet, asset pipeline
 engine/        engine/bin (gitignored binary), engine/data (dev engine data)
 build/         macOS icon (icns from the approved brand set)
@@ -83,6 +84,52 @@ screenshots/   README screenshots (real app captures)
   (tracker-less engines 409); the app-side store compensates.
 - The player reports to the engine every 20 s (keepalive + scrobble) and
   mirrors into the local store every 5 s and on exit.
+
+### The 0.4.x feature layer (pop-out, binge, remote, stats, versions)
+
+- **One player surface** (`PlayerHost`, `playerSession`): exactly one
+  `<video>` element per app; `/player` routes render into it, which is what
+  lets the pop-out work without a second player.
+- **Pop-out player**: native picture-in-picture via
+  `requestPictureInPicture`; you browse while the film plays and the pop-out
+  survives episode changes and start-over. Hotkeys stay quiet while popped
+  (`poppedRef` in the player's key handler). Edge: if the engine dies while
+  popped out, the native window holds its last frame until the app quits.
+- **Binge**: when an episode nears its end, `PlayerPage` shows a countdown
+  card (Play now / Cancel) and starts the next episode on its own, including
+  season rollover (S1:E6 -> S2:E1). The countdown waits for versions-panel
+  choices and engine dialogs instead of fighting them. The per-profile
+  auto-play switch lives in Settings > Playback.
+- **Watch speed**: the player's speed button cycles 0.5x-2x on the current
+  video; the speed every new playback starts at is an app setting
+  (`PLAYBACK_RATES` in `src/store/appSettings.tsx`), edited in Settings >
+  Playback.
+- **Phone remote** (`src/main/remoteServer.ts`, `src/ui/remote/`): a tiny
+  HTTP server bound to the Mac's LAN address only, started and stopped from
+  Settings > Remote. A one-time token in the URL path gates every route
+  (anything else 404s); the token rotates each time pairing turns on, and
+  turning pairing off disconnects every phone. The phone page (QR from
+  `src/ui/remote/qr.ts`, zero dependencies) drives play/pause, seek,
+  volume, mute, fullscreen and episodes; state updates are event-pushed to
+  the page (`remoteBus`).
+- **Your Cynora** (`src/ui/stats/`, `src/store/watchSessions.ts`): the
+  per-profile watch-time journal (localStorage `cynora.sessions.v1`, one
+  record per player visit, bounded at 4000 records). The player journal hook
+  counts only seconds the video actually advanced while playing, and the
+  stats page (hours, films versus series, top genres, longest session,
+  busiest day, 12-week heatmap) derives everything from that journal plus
+  the progress store. No engine calls for stats.
+- **Audio-aware version picking** (`src/ui/player/audioCompat.ts`): releases
+  are ranked to prefer audio the player can decode; incompatible codecs such
+  as DDP5.1, E-AC-3, AC-3, DTS or TrueHD are spotted from the release name
+  when the engine reports no audio field. The Versions panel labels each
+  release "plays sound" or "silent on Mac" and switches releases in one
+  click; the player shows an honest banner instead of pretending a silent
+  cut works.
+- **Floating top bar** (`TopBar.tsx`): transparent over the hero so the
+  trailer shows through; a soft dark scrim fades in as the page scrolls (and
+  on pages without a hero) so the controls stay readable, and the search
+  dropdown sits above it.
 
 ### Update checker (`src/main/updateChecker.ts`)
 

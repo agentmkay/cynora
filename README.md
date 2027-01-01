@@ -21,6 +21,23 @@ your own computer.
 - **A proper player**: big seek bar with hover times, volume, fullscreen,
   keyboard shortcuts, and it remembers where you stopped: quit mid-film, come
   back tomorrow, and Cynora puts you right back at that minute.
+- **Watch at your pace**: a speed button in the player runs from 0.5x to 2x,
+  and Settings lets you set the speed every video starts at.
+- **A different cut when one is silent**: some releases carry audio a Mac
+  cannot decode. Cynora prefers releases that play sound, marks the silent
+  ones honestly, and the Versions panel in the player switches cuts with one
+  click.
+- **Binge a series**: when an episode nears its end, a short countdown offers
+  the next one and rolls straight into it (season rollovers included). Turn
+  it off per profile in Settings > Playback.
+- **Pop out and browse**: the film drops into a native picture-in-picture
+  window, so you can pick what is next while it keeps playing.
+- **The phone becomes the remote**: pair it from Settings > Remote over your
+  own network by scanning a code, and it drives playback, volume, and
+  episodes. It only ever talks to your machine, never the internet.
+- **Your Cynora**: a stats page per profile: hours watched, films versus
+  series, top genres, your longest single session, and a 12-week heatmap of
+  it all.
 - **Everyone gets their own profile**: a "Who's watching?" screen with
   hand-drawn avatars. Watchlists and watching progress stay separate per
   person.
@@ -34,6 +51,7 @@ your own computer.
 
 ![Title page](screenshots/title.png)
 ![The player](screenshots/player.png)
+![Your Cynora stats](screenshots/stats.png)
 
 ## Download
 
@@ -86,13 +104,17 @@ then asks you to create your profile, a name and an avatar, and you're in.
 - **A title won't play**: sources for some titles are simply unavailable at
   a given moment. Try again later or pick another source/quality from the
   title page.
+- **A film plays without sound**: some releases carry audio a Mac cannot
+  decode. Cynora ranks releases that play sound first and tells you when a
+  cut stays silent; open **Versions** in the player and pick a different
+  release.
 - **Update check says "up to date" forever?**: the repository is private;
   releases are public to invited users only. If you were invited, add a
   GitHub token in Settings → Updates and checks will work.
 
 ## Releases
 
-Each version is tagged (`v0.3.1`, `v0.3.0`, …) and both the Mac and Windows
+Each version is tagged (`v0.4.3`, `v0.4.2`, …) and both the Mac and Windows
 files are attached to its release page. Cynora tells you when a newer one is
 out; you always install it yourself.
 
