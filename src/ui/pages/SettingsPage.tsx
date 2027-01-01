@@ -349,7 +349,7 @@ function RemotePanel() {
 function UpdatesPanel() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tokenDraft, setTokenDraft] = useState("");
+  const { settings } = useAppSettings();
 
   useEffect(() => {
     const bridge = window.cynora?.updates;
@@ -373,6 +373,11 @@ function UpdatesPanel() {
   // Plain-browser preview has no update bridge: the panel simply hides.
   if (!status) return null;
 
+  // The token field lives in Developer mode; this panel only reports check
+  // status. A token saved while Developer mode is off gets a quiet hint
+  // pointing there.
+  const tokenHint = status.tokenPresent && !settings.developerMode;
+
   const checkNow = async () => {
     const bridge = window.cynora?.updates;
     if (!bridge) return;
@@ -381,34 +386,6 @@ function UpdatesPanel() {
       setStatus(await bridge.checkNow());
     } catch {
       // Keep the last snapshot; the push channel delivers the fresh one.
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveToken = async () => {
-    const bridge = window.cynora?.updates;
-    const token = tokenDraft.trim();
-    if (!bridge || !token) return;
-    setBusy(true);
-    try {
-      setStatus(await bridge.setToken(token));
-      setTokenDraft("");
-    } catch {
-      // Same as above: the push channel carries the result.
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const clearToken = async () => {
-    const bridge = window.cynora?.updates;
-    if (!bridge) return;
-    setBusy(true);
-    try {
-      setStatus(await bridge.setToken(null));
-    } catch {
-      // Ignore; the push channel carries the result.
     } finally {
       setBusy(false);
     }
@@ -424,8 +401,8 @@ function UpdatesPanel() {
   } else if (status.state === "unavailable" && status.reason === "blocked") {
     name = "Update check unavailable";
     sub = status.tokenPresent
-      ? "The saved GitHub token was rejected. Paste a fresh one below."
-      : `The release repo is private, so update checks need a GitHub token with read access to ${UPDATE_REPO}. Paste one below; without one ${BRAND.name} stays silent.`;
+      ? "The saved GitHub token was rejected. Paste a fresh one in Developer mode."
+      : `The release repo is private, so update checks need a GitHub token with read access to ${UPDATE_REPO}. Add one in Developer mode; without one ${BRAND.name} stays silent.`;
   } else if (status.state === "unavailable") {
     name = "Couldn't check for updates";
     sub = "GitHub wasn't reachable (offline?). The check retries the next time Cynora starts.";
@@ -449,6 +426,11 @@ function UpdatesPanel() {
         <div className="settings-pref-text">
           <div className="settings-pref-name">{name}</div>
           <div className="settings-pref-sub">{sub}</div>
+          {tokenHint ? (
+            <div className="settings-pref-sub updates-token-note">
+              A GitHub token is saved for update checks. Manage it in Developer mode.
+            </div>
+          ) : null}
         </div>
         {status.state === "available" && status.releaseUrl ? (
           <button
@@ -463,46 +445,6 @@ function UpdatesPanel() {
             {busy ? "Checking…" : "Check now"}
           </button>
         )}
-      </div>
-      <div className="settings-pref-row">
-        <div className="settings-pref-text">
-          <div className="settings-pref-name">GitHub token</div>
-          <div className="settings-pref-sub">
-            Optional. Lets update checks read the private releases; stored only on this device.
-          </div>
-        </div>
-        {status.tokenPresent && (
-          <button
-            type="button"
-            className="btn-ghost danger"
-            disabled={busy}
-            onClick={() => void clearToken()}
-          >
-            Clear
-          </button>
-        )}
-      </div>
-      <div className="updates-token-row">
-        <input
-          className="field-input"
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Paste a GitHub token (optional)"
-          value={tokenDraft}
-          onChange={(event) => setTokenDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") void saveToken();
-          }}
-        />
-        <button
-          type="button"
-          className="btn-ghost"
-          disabled={busy || !tokenDraft.trim()}
-          onClick={() => void saveToken()}
-        >
-          Save
-        </button>
       </div>
     </section>
   );
@@ -523,6 +465,58 @@ function DeveloperPanel({ engine }: { engine: EngineStatus }) {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [infoError, setInfoError] = useState<string | null>(null);
   const [devInfo, setDevInfo] = useState<DevInfo | null>(null);
+  // The update checker's GitHub token moved here: the paste field only shows
+  // while developer mode is on.
+  const [updatesStatus, setUpdatesStatus] = useState<UpdateStatus | null>(null);
+  const [tokenDraft, setTokenDraft] = useState("");
+  const [tokenBusy, setTokenBusy] = useState(false);
+
+  useEffect(() => {
+    const bridge = window.cynora?.updates;
+    if (!bridge) return;
+    let cancelled = false;
+    void bridge
+      .get()
+      .then((next) => {
+        if (!cancelled) setUpdatesStatus(next);
+      })
+      .catch(() => undefined);
+    const unsubscribe = bridge.onStatus((next) => {
+      if (!cancelled) setUpdatesStatus(next);
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
+
+  const saveToken = async () => {
+    const bridge = window.cynora?.updates;
+    const token = tokenDraft.trim();
+    if (!bridge || !token) return;
+    setTokenBusy(true);
+    try {
+      setUpdatesStatus(await bridge.setToken(token));
+      setTokenDraft("");
+    } catch {
+      // The push channel carries the result even when the call fails.
+    } finally {
+      setTokenBusy(false);
+    }
+  };
+
+  const clearToken = async () => {
+    const bridge = window.cynora?.updates;
+    if (!bridge) return;
+    setTokenBusy(true);
+    try {
+      setUpdatesStatus(await bridge.setToken(null));
+    } catch {
+      // Ignore; the push channel carries the result.
+    } finally {
+      setTokenBusy(false);
+    }
+  };
 
   // Everything here is dev-only: the engine system info and the log tail are
   // fetched only while developer mode is on.
@@ -575,6 +569,49 @@ function DeveloperPanel({ engine }: { engine: EngineStatus }) {
           <span className="switch-knob" aria-hidden />
         </button>
       </div>
+
+      {developerMode && (
+        <div className="settings-pref-row dev-token-row">
+          <div className="settings-pref-text">
+            <div className="settings-pref-name">GitHub token</div>
+            <div className="settings-pref-sub">
+              Optional. Lets update checks read the private releases; stored only on this device.
+            </div>
+            <div className="updates-token-row">
+              <input
+                className="field-input"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Paste a GitHub token (optional)"
+                value={tokenDraft}
+                onChange={(event) => setTokenDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void saveToken();
+                }}
+              />
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={tokenBusy || !tokenDraft.trim()}
+                onClick={() => void saveToken()}
+              >
+                Save
+              </button>
+              {updatesStatus?.tokenPresent ? (
+                <button
+                  type="button"
+                  className="btn-ghost danger"
+                  onClick={() => void clearToken()}
+                  disabled={tokenBusy}
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
 
       {developerMode && (
         <div className="dev-details">
